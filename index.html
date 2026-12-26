@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>LetMe — Piano practice</title>
+    <link rel="icon" href="assets/icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <nav class="wrap">
+        <div class="brand">
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <path
+              fill="none"
+              stroke="currentColor"
+              stroke-width="5.6"
+              stroke-linecap="round"
+              d="M4 18v6m8-13v20m8-26v30m8-24v17m8-13v6"
+            /></svg
+          >LetMe
+        </div>
+        <div class="cluster">
+          <button class="box" id="import" data-i="upload">Import WAV</button
+          ><span class="separator"></span
+          ><button class="square" id="settings" aria-label="Settings" data-i="settings"></button>
+        </div>
+      </nav>
+    </header>
+    <main class="wrap">
+      <section class="song row" aria-label="Song">
+        <div class="info cluster">
+          <canvas id="art" width="320" height="320" aria-hidden="true"></canvas>
+          <div>
+            <h1 id="title">Afterglow</h1>
+            <div class="meta">
+              <span id="kind">Demo song</span><b></b><span id="bpm">84 BPM</span><b></b>4/4
+            </div>
+          </div>
+        </div>
+        <div class="transport">
+          <button class="square" id="prev" data-i="prev" aria-label="Previous bar"></button>
+          <button id="play" data-i="play" aria-label="Play"></button>
+          <button class="square" id="skip" data-i="skip" aria-label="Next bar"></button>
+          <button
+            class="square active"
+            id="loop"
+            data-i="loop"
+            aria-pressed="true"
+            aria-label="Loop bar"
+          ></button>
+          <div id="time"></div>
+          <span class="separator"></span>
+          <label class="speed"
+            ><span id="rate">1×</span><i data-i="down"></i
+            ><select id="speed" aria-label="Playback speed">
+              <option>0.5×</option>
+              <option>0.75×</option>
+              <option selected>1×</option>
+              <option>1.25×</option>
+            </select></label
+          >
+        </div>
+      </section>
+      <section class="timeline" aria-label="Select a bar">
+        <canvas id="wave"></canvas>
+        <div id="bars"></div>
+        <div id="cursor"></div>
+      </section>
+      <div class="row toolbar">
+        <div class="tabs" aria-label="Practice track">
+          <button data-track="0" data-i="chord">Chords</button>
+          <button data-track="1" data-i="notes">Melody</button>
+          <button data-track="2" data-i="bass">Bass</button>
+        </div>
+        <div class="cluster">
+          <button id="back" class="box" data-i="left" aria-label="Previous bar"></button>
+          <div id="barNo"></div>
+          <button id="forward" class="box" data-i="right" aria-label="Next bar"></button
+          ><span class="separator"></span><button id="hint" class="box" data-i="bulb">Hint</button>
+        </div>
+      </div>
+      <section class="instrument" aria-label="Piano roll">
+        <div id="roll"></div>
+        <div id="keys" aria-label="Piano"></div>
+        <div id="toast" role="status" hidden></div>
+      </section>
+      <div class="under">
+        <label class="device"
+          ><i data-i="piano" id="sourceIcon"></i><span id="sourceName">On-screen piano</span
+          ><i data-i="down"></i
+          ><select id="source" aria-label="Piano input">
+            <option>On-screen piano</option>
+            <option>Microphone</option>
+            <option>MIDI keyboard</option>
+          </select></label
+        >
+        <div id="feedback" aria-live="polite"></div>
+        <div class="cluster">
+          <button id="retry" data-i="retry" aria-label="Retry bar">Retry bar</button
+          ><button class="primary" id="next" aria-label="Next bar">
+            Next bar<i data-i="right"></i>
+          </button>
+        </div>
+      </div>
+      <p class="rule">One wrong note restarts the bar. Notes you found stay visible.</p>
+    </main>
+    <dialog id="prefs">
+      <div class="row">
+        <h2>Settings</h2>
+        <button class="square close" data-i="close" aria-label="Close"></button>
+      </div>
+      <label class="row"
+        >Volume<input id="volume" type="range" min="0" max="100" value="65"
+      /></label>
+      <label class="row">Show key names<input type="checkbox" id="names" /></label>
+      <label class="row">Accept any octave<input type="checkbox" id="octaves" checked /></label>
+      <label class="row" id="mixRow"
+        ><span id="mixLabel">Play all tracks</span><input type="checkbox" id="mix"
+      /></label>
+      <p>
+        Tap a beat to listen. Play the whole bar in order at your own pace. Chord tones can come in
+        any order. A wrong note restarts the bar. Faded notes stay visible until you play them
+        again.
+      </p>
+      <p>
+        Use a MIDI keyboard or the on-screen piano for chords. With a microphone, play one note at a
+        time. Listening pauses during playback.
+      </p>
+      <button class="box" id="demo">Open demo</button>
+    </dialog>
+    <dialog id="upload">
+      <div class="row">
+        <h2>Import WAV</h2>
+        <button class="square close" data-i="close" aria-label="Close"></button>
+      </div>
+      <p>
+        Try a clean piano recording starting on beat one. Chords use simultaneous notes. Melody and
+        bass follow the highest and lowest pitches. These are rough estimates.
+      </p>
+      <input type="file" aria-label="Choose a WAV recording" id="file" accept=".wav,audio/wav" />
+      <label class="row"
+        >Tempo (4/4)<input type="number" id="tempo" min="35" max="240" value="84"
+      /></label>
+      <p id="message">Audio stays in this browser. Reopen the same file and tempo to resume.</p>
+      <button class="primary" id="load">Analyze WAV</button>
+    </dialog>
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>

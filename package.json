@@ -1,0 +1,10 @@
+{
+  "name": "letme",
+  "description": "LetMe — learn a piece by ear, one bar at a time",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 3000 --bind 127.0.0.1"
+  }
+}
