@@ -1,39 +1,55 @@
-# LetMe project plan
+# LetMe implementation plan
 
-LetMe helps a pianist transcribe a song by ear. The app prepares an answer key in the background and keeps it hidden until the player finds the notes.
+**Current status** — The local practice loop works end to end for MP3 and WAV files. The main risk is the accuracy of the hidden answers for mixed recordings. One incorrect required pitch can force a player to repeat a bar they played correctly.
 
-## Practice rule
+**Next step** — Measure how often the current analyzer gets an entire bar right. Use the same recordings and scoring rules to evaluate a transcription service before committing to a provider.
 
-**One wrong note restarts the bar. Notes you found stay visible.**
+## What is implemented
 
-Choose Chords, Melody or Bass. Play each group in sequence, taking as long as needed. Within a chord, find the pitches in any order. The player can listen to one beat, loop a bar, slow down playback or ask for a hint. Playback never advances the answer sequence.
+| Shipped on main | What players can do |
+| --- | --- |
+| [Practice and input](https://github.com/bryanjiang15/LetMe/commit/4afc23c) | Practice the 16-bar demo or an imported recording. Choose Chords, Melody or Bass. Use the on-screen piano, Web MIDI or a microphone. Enable octave tolerance, request hints and retry a bar. |
+| [Import and playback](https://github.com/bryanjiang15/LetMe/commit/beec9a1) | Import MP3 or WAV. Hear the original recording by default, or choose **Practice part** for synthesized notes. Navigate the waveform, loop a bar, preview a beat and adjust speed. |
+| [Tempo and alignment](https://github.com/bryanjiang15/LetMe/commit/8cd377c) | Estimate BPM and the first downbeat locally. Preview two bars with accented clicks. Halve or double the tempo, enter BPM manually, or move the start by beats or seconds. |
+| Saved progress | Resume a bar and part by reopening the same file with the same tempo and first-bar time in the same browser and site. Progress depends on browser storage. Audio stays on the device. |
 
-Store two sets of notes per group. Discoveries stay on the roll as faded guides. The current attempt determines whether the player passes. A mistake or manual retry clears the attempt for the entire selected bar and part. The player must replay every group, including previously discovered notes. A clean pass completes the bar. Empty bars earn no completion.
+### Practice rules to preserve
 
-## First implementation
+- Keep the answers hidden. Accept chord tones in any order and successive groups in sequence. Pauses and playback speed never affect scoring.
+- **One wrong note restarts the entire selected bar and part.** Keep discovered notes visible as faded guides. Manual retry follows the same rule.
+- Require a clean replay of every group. A hint, beat preview or previously discovered note earns no credit by itself. Empty bars cannot pass.
 
-| Area | Available now | Limit |
+### Current limits
+
+The browser analyzes the first audio channel once per beat in steady 4/4. It keeps up to four pitch classes from C2 to C6 and merges consecutive identical groups. This can miss quick changes and repeated notes. The highest and lowest notes provide rough melody and bass lines. These may overlap with chord tones. Instrument separation and chord names for imports are still pending.
+
+The microphone expects isolated notes. A player can build a chord one note at a time or use MIDI for simultaneous notes. Tempo drift and meter changes require a future variable beat grid.
+
+## Next milestone — measure transcription accuracy
+
+Start with a small, reproducible comparison. Keep the local version usable throughout.
+
+- [ ] **Prepare reference bars.** Select recordings cleared for testing that cover solo piano, vocals with accompaniment and a full band. Include a pickup, repeated pitches and a passage where the melody crosses another part. Hand-check the downbeats and ordered pitch groups for each part. Mark silent bars separately.
+- [ ] **Build the local benchmark.** Feed the clips through `src/tempo.js` and `src/audio.js`. Compare detected groups with the references using the matching rules in `src/practice.js`. Run once with detected timing and again with corrected timing to separate alignment errors from pitch errors.
+- [ ] **Evaluate a provider.** Check [Klangio](https://klang.io/api/) as a candidate. Confirm pricing, retention terms and access to timed notes before uploading any approved test clips. Map results to the same three parts and run the same comparison.
+- [ ] **Record a decision.** Report results by part and recording type, with examples of extra or missing notes, downbeat errors, processing time and cost per song. Recommend local improvements, optional cloud analysis or a combination based on the results.
+
+**Primary measure** — For each part, divide correctly transcribed nonempty bars by all nonempty reference bars. A correct bar has every required group in order, with no missing or extra pitches. Ignore order within a chord. Report false notes in silent bars separately. Also record whether playing the reference through the scorer triggers an unfair reset.
+
+**Done when** — A repeatable test command and a results table show which errors prevent clean passes and whether a provider improves those results enough to justify its cost and privacy tradeoffs.
+
+## Follow-up work in priority order
+
+| Priority | Work | Acceptance check |
 | --- | --- | --- |
-| Practice | 16 demo bars, three independent parts, hidden answers, hints, retries and chord labels | The demo uses composed data and synthesized playback. Its waveform is illustrative. Chord labels are available for the demo. |
-| Input | On-screen piano, Web MIDI and microphone with optional octave tolerance | Microphone detection expects isolated pitches. Play chord tones separately or use MIDI for simultaneous notes. |
-| Import | MP3 and WAV decoding and local analysis in a browser worker | Assumes a steady 4/4 pulse. The estimator checks the first channel once per beat from C2 through C6, keeps up to four pitch classes and merges adjacent identical groups. |
-| Beat alignment | Estimate BPM and first downbeat locally. Preview two bars with accented clicks, halve or double tempo and move bar one by beats or seconds. | Ambiguous rhythms may need manual correction. The current grid uses one tempo throughout. |
-| Playback | Each import starts with the original recording. Select **Practice part** under the song title to hear the estimated notes for one track. | The demo uses synthesized playback. |
-| Parts | Chords use simultaneous notes. The highest and lowest notes also supply melody and bass exercises. A single pitch below C3 goes to bass and one at or above C3 goes to melody. | These estimates can overlap. They do not isolate instruments in a full mix. |
-| Progress | Browser storage keeps discoveries and the current attempt by song, bar and part. Reimport the same recording with the same tempo and first-bar time to resume. | Audio stays local. Private browsing or storage limits can restrict persistence. |
+| 1 | Let players flag, correct or skip a bad answer. Version saved attempts when a target changes. | A skip never counts as a clean pass. Editing one bar leaves other bars intact and requires a new clean pass on the edit. |
+| 2 | Improve part assignment using the benchmark findings. Preserve chord voicings and follow melody and bass independently. | A lead change or crossing voice is assigned correctly on the reference clips. Compare whole-bar accuracy with the baseline. |
+| 3 | If the benchmark supports it, add opt-in cloud analysis through a backend with private credentials, cached results and local fallback. | The player knows what leaves the device. Reopening a cached result avoids a duplicate job. Provider failure leaves local practice available. Live microphone audio stays local. |
+| 4 | Add editable beat and bar boundaries, variable tempo and other meters. | Playback, waveform, preview clicks and practice targets stay aligned through a tempo change. |
+| 5 | Improve microphone recognition for simultaneous pitches, pedal sustain and repeated notes. | Compare real piano input with MIDI reference events. Held notes and pedal tails cannot score twice or trigger an extra reset. |
 
-## Next milestone — reliable answers for full songs
+## Verification
 
-1. **Benchmark a transcription API.** Test [Klangio](https://klang.io/api/) on a small set of manually checked piano, vocal and full-band clips. Compare the local estimator and the service on correct downbeats, note errors by part, percentage of bars with every required pitch correct, processing time and cost per song. A single false target can prevent a clean pass.
-2. **Offer optional cloud analysis.** Explain what will leave the device before upload. Review provider retention and costs. Keep credentials on a backend, submit a background job and cache the resulting transcription per user and recording. Keep local practice available if the service fails. Never send live piano input to the service.
-3. **Build three musical parts.** Align timed notes with beats and bar boundaries. Follow the lead even when the instrument changes, track bass independently and preserve chord voicings. A chord label alone cannot tell the player which pitches to reproduce. Support additional meters and a variable beat grid with editable bar boundaries for tempo changes.
-4. **Handle errors fairly.** Let the player flag, correct or skip a disputed target. Mark skipped bars separately. Exclude uncertain notes from required answers until reviewed. Version saved progress so an edited answer cannot award an unearned completion.
-5. **Improve piano recognition.** Add polyphonic onset detection and test across acoustic pianos, background noise, sustain pedal use and repeated notes. Compare microphone detections against MIDI reference events.
-
-## Acceptance checks
-
-- Make a mistake on the last note of every demo part. All earlier discoveries must remain visible, and only a complete replay can pass.
-- Verify that a hint, repeated chord tone, tempo change or beat preview cannot advance the score.
-- Switch tracks and reload. Reopening the same bar should preserve its own discoveries and attempt.
-- Test real keyboards and microphones in addition to generated audio and simulated MIDI events.
-- Before enabling cloud analysis by default, verify the chosen provider on representative songs and ensure every disputed answer can be corrected or skipped.
+- **Automated** — All 18 tests passed on `8cd377c` with `npm test`. Coverage includes retries across all 48 demo bar and part combinations, saved progress, simulated MIDI, synthetic pitch detection and tempo estimates from 60 to 180 BPM.
+- **Browser checks completed** — Chromium tests exercised MP3 and WAV imports, original and synthesized playback, alignment previews, manual adjustments, reloads and simulated device input.
+- **Still to verify** — Real acoustic pianos and MIDI keyboards, browser compatibility beyond Chromium, and accuracy on representative mixed songs. Synthetic test results do not establish full-song accuracy.
