@@ -927,3 +927,10 @@ dialog .primary {
     box-shadow: inset 0 0 0 1px #ff976e;
   }
 }
+
+#grid {border:0;padding:0;margin:0;min-width:0}
+#grid .row {gap:6px;margin:12px 0}
+#grid label {flex:1;font-size:14px}
+#grid .box {width:42px;padding:0}
+#grid #preview {width:100%}
+#grid input {width:84px}

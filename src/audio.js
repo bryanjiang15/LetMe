@@ -38,7 +38,8 @@ export function estimatePitch(data, sr) {
 // Each beat is sampled independently. This lightweight estimator assumes a steady piano part.
 export function analyze(data, sr, bpm) {
   const beat = 60 / bpm,
-    count = Math.ceil((data.length / sr - 0.00001) / (beat * 4)),
+    // Ignore a few milliseconds of encoder padding or downbeat rounding at the end.
+    count = Math.max(1, Math.ceil((data.length / sr - 0.025) / (beat * 4))),
     out = []
   const step = Math.max(1, Math.floor(sr / 5500)),
     rate = sr / step

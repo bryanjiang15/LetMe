@@ -1,7 +1,7 @@
 import { PracticeBar } from "./practice.js"
 import { harmony, chordNames, part } from "./demo.js"
 import { estimateParts, estimatePitch } from "./audio.js"
-import { progressStore, recordingKey } from "./storage.js"
+import { progressStore, fingerprint, recordingKey } from "./storage.js"
 import { listenToMidi } from "./midi.js"
 
 const $ = (id) => document.getElementById(id),
@@ -82,6 +82,7 @@ let track = 0,
   duration = (16 * 240) / 84,
   loop = true,
   recording = null,
+  firstBeat = 0,
   events,
   practice,
   timer
@@ -305,7 +306,7 @@ function select(b) {
   toast("")
   draw()
   wave()
-  clock(b * seconds())
+  clock(firstBeat + b * seconds())
 }
 const seconds = () => 240 / bpm
 const fmt = (t) => Math.floor(t / 60) + ":" + String(Math.floor(t) % 60).padStart(2, "0")
@@ -355,7 +356,7 @@ function wave() {
           (0.52 + r() * 0.69) +
         r() * 0.19
       if (a) {
-        let off = Math.floor((b + t) * seconds() * recording.sampleRate),
+        let off = Math.floor((firstBeat + (b + t) * seconds()) * recording.sampleRate),
           length = Math.ceil((seconds() * recording.sampleRate) / N)
         amp = 0
         for (let p = off; p < off + length && p < a.length; p += 4)
@@ -449,7 +450,7 @@ function pause() {
   quietUntil = performance.now() + 200
   $("play").innerHTML = icon("play")
   $("play").ariaLabel = $("play").title = "Play"
-  clock(bar * seconds())
+  clock(firstBeat + bar * seconds())
 }
 function play(beat = null) {
   pause()
@@ -461,7 +462,7 @@ function play(beat = null) {
   bus = ctx.createGain()
   bus.connect(output)
   const speed = parseFloat($("speed").value),
-    off = seconds() * (bar + (beat ?? 0) / 4),
+    off = firstBeat + seconds() * (bar + (beat ?? 0) / 4),
     length = Math.min(seconds() / (beat === null ? 1 : 4), duration - off)
   if (length <= 0) {
     pause()
@@ -503,7 +504,7 @@ function play(beat = null) {
     }
     clock(off + dt)
     $("cursor").style.display = "block"
-    $("cursor").style.left = (((off + dt) / seconds() - startBar) * 100) / visible + "%"
+    $("cursor").style.left = (((off + dt - firstBeat) / seconds() - startBar) * 100) / visible + "%"
     frame = requestAnimationFrame(tick)
   }
   tick()
@@ -542,6 +543,7 @@ all(".close").forEach((b) => (b.onclick = () => b.closest("dialog").close()))
 $("demo").onclick = () => {
   stopInput()
   recording = null
+  firstBeat = 0
   duration = (16 * 240) / 84
   bpm = 84
   track = 0
@@ -659,8 +661,8 @@ window.addEventListener("pagehide", () => {
   stopInput()
 })
 let analysis = []
-async function processRecording(buffer, tempo) {
-  const samples = buffer.getChannelData(0).slice()
+async function processRecording(buffer, tempo, offset = 0) {
+  const samples = buffer.getChannelData(0).slice(Math.round(offset * buffer.sampleRate))
   const url = new URL("./worker.js", import.meta.url)
   let worker
   try {
@@ -678,36 +680,138 @@ $("playback").onchange = () => {
   if (playing) play()
 }
 
-let taskId = 0
-$("upload").onclose = () => {
+let taskId = 0,
+  pending = null,
+  preview = null
+function stopPreview() {
+  if (!preview) return
+  preview.disconnect()
+  preview = null
+  $("preview").textContent = "Preview with clicks"
+}
+function clearImport() {
   taskId++
-  $("load").disabled = false
-  $("message").textContent =
-    "Audio stays in this browser. Reopen the same file and tempo to resume."
+  stopPreview()
+  pending = null
+  $("grid").hidden = true
+  $("grid").disabled = false
+  $("load").disabled = true
+  $("message").textContent = "Tempo and first beat are estimated locally in 4/4."
+}
+$("upload").onclose = () => {
+  clearImport()
+  $("file").value = ""
+}
+$("file").onchange = async () => {
+  clearImport()
+  const f = $("file").files[0]
+  if (!f) return
+  if (!/\.(mp3|wav)$/i.test(f.name)) {
+    $("message").textContent = "Choose an MP3 or WAV file."
+    return
+  }
+  const id = taskId
+  $("message").textContent = "Detecting tempo and first beat…"
+  try {
+    audio()
+    const bytes = await f.arrayBuffer()
+    const key = await fingerprint(bytes)
+    const buf = await ctx.decodeAudioData(bytes)
+    if (id !== taskId) return
+    const grid = await processRecording(buf, null)
+    if (id !== taskId) return
+    pending = { buf, f, key }
+    $("tempo").value = grid.bpm ?? ""
+    $("offset").value = grid.offset
+    $("grid").hidden = false
+    $("message").textContent = grid.bpm
+      ? "Estimated in 4/4. Check the clicks against the beat."
+      : "No steady pulse found. Enter the BPM to continue."
+    updateControls()
+  } catch {
+    if (id === taskId)
+      $("message").textContent = "Could not read this file. Try another MP3 or WAV."
+  }
+}
+function updateControls() {
+  stopPreview()
+  const tempo = +$("tempo").value,
+    offset = +$("offset").value
+  const valid = $("tempo").checkValidity()
+  const ready = valid && $("offset").checkValidity() && offset < pending.buf.duration
+  $("half").disabled = !valid || tempo < 40
+  $("double").disabled = !valid || tempo > 210
+  $("earlier").disabled = !valid || offset <= 0
+  $("later").disabled = !valid || offset + 60 / tempo >= pending.buf.duration
+  $("load").disabled = $("preview").disabled = !ready
+}
+$("grid").oninput = updateControls
+for (const [button, factor] of [
+  ["half", 0.5],
+  ["double", 2],
+]) {
+  $(button).onclick = () => {
+    $("tempo").value = Number(($("tempo").value * factor).toFixed(4))
+    updateControls()
+  }
+}
+for (const [button, direction] of [
+  ["earlier", -1],
+  ["later", 1],
+]) {
+  $(button).onclick = () => {
+    $("offset").value = Math.max(
+      0,
+      +$("offset").value + (direction * 60) / +$("tempo").value,
+    ).toFixed(3)
+    updateControls()
+  }
+}
+$("preview").onclick = () => {
+  if (preview) return stopPreview()
+  audio()
+  const beat = 60 / +$("tempo").value,
+    start = +$("offset").value
+  const length = Math.min(8 * beat, pending.buf.duration - start)
+  const channel = ctx.createGain(),
+    src = ctx.createBufferSource()
+  channel.connect(output)
+  preview = channel
+  $("preview").textContent = "Stop preview"
+  src.buffer = pending.buf
+  src.connect(channel)
+  const at = ctx.currentTime + 0.04
+  src.start(at, start, length)
+  for (let i = 0; i < 8 && i * beat < length; i++) {
+    const click = ctx.createOscillator(),
+      gain = ctx.createGain(),
+      time = at + i * beat
+    click.frequency.value = i % 4 === 0 ? 1500 : 950
+    gain.gain.setValueAtTime(0.38, time)
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055)
+    click.connect(gain).connect(channel)
+    click.start(time)
+    click.stop(time + 0.06)
+  }
+  src.onended = () => {
+    if (preview === channel) stopPreview()
+  }
 }
 $("load").onclick = async () => {
-  const f = $("file").files[0],
-    tempo = +$("tempo").value
-  if (!f || !/\.(mp3|wav)$/i.test(f.name)) {
-    $("message").textContent = "Choose an MP3 or WAV file first."
-    return
-  }
-  if (!$("tempo").checkValidity() || !tempo) {
-    $("message").textContent = "Enter a tempo from 35 to 240 BPM."
-    return
-  }
+  stopPreview()
+  const { buf, f, key: base } = pending
+  const tempo = +$("tempo").value,
+    offset = +$("offset").value
+  const key = recordingKey(base, tempo, offset)
+  $("grid").disabled = true
   $("load").disabled = true
   $("message").textContent = "Finding notes…"
   const id = ++taskId
   try {
-    audio()
-    const bytes = await f.arrayBuffer()
-    const key = await recordingKey(bytes, tempo)
-    const buf = await ctx.decodeAudioData(bytes)
-    if (id !== taskId) return
-    const results = await processRecording(buf, tempo)
+    const results = await processRecording(buf, tempo, offset)
     if (id !== taskId) return
     if (!results.length) throw new Error("Empty recording")
+    firstBeat = offset
     recording = buf
     duration = buf.duration
     analysis = results.map(estimateParts)
@@ -729,7 +833,7 @@ $("load").onclick = async () => {
     if (id === taskId)
       $("message").textContent = "Could not analyze this file. Try another MP3 or WAV."
   } finally {
-    if (id === taskId) $("load").disabled = false
+    if (id === taskId) $("grid").disabled = $("load").disabled = false
   }
 }
 

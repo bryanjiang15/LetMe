@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { PracticeBar } from "../src/practice.js"
 import { part } from "../src/demo.js"
-import { progressStore, recordingKey } from "../src/storage.js"
+import { progressStore, fingerprint, recordingKey } from "../src/storage.js"
 
 test("a last-note mistake restarts every demo bar and retains earlier discoveries", () => {
   for (let track = 0; track < 3; track++) {
@@ -81,8 +81,10 @@ test("saved discoveries do not count toward the current attempt", () => {
 })
 
 test("different WAV files and tempos keep separate progress", async () => {
-  const a = new Uint8Array([1, 2, 3])
-  assert.equal(await recordingKey(a, 80), await recordingKey(a.slice(), 80))
-  assert.notEqual(await recordingKey(a, 80), await recordingKey(a, 85))
-  assert.notEqual(await recordingKey(a, 80), await recordingKey(new Uint8Array([3, 2, 1]), 80))
+  const a = await fingerprint(new Uint8Array([1, 2, 3]))
+  const b = await fingerprint(new Uint8Array([3, 2, 1]))
+  assert.equal(recordingKey(a, 80), recordingKey(a, 80, 0))
+  assert.notEqual(recordingKey(a, 80), recordingKey(a, 85))
+  assert.notEqual(recordingKey(a, 80), recordingKey(b, 80))
+  assert.notEqual(recordingKey(a, 80), recordingKey(a, 80, 0.5))
 })

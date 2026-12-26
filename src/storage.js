@@ -1,9 +1,14 @@
 // Reopening the same recording at a different tempo creates a different beat grid.
-export async function recordingKey(bytes, bpm) {
+export async function fingerprint(bytes) {
   if (!globalThis.crypto?.subtle) return null
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))
+  return Array.from(digest, (n) => n.toString(16).padStart(2, "0")).join("")
+}
+
+export function recordingKey(hash, bpm, offset = 0) {
+  if (!hash) return null
   // Keep the original prefix so saved WAV progress survives the MP3 update.
-  return "wav-" + bpm + "-" + Array.from(digest, (n) => n.toString(16).padStart(2, "0")).join("")
+  return "wav-" + bpm + "-" + hash + (offset ? "@" + offset : "")
 }
 
 export function progressStore(song) {

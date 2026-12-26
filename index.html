@@ -140,16 +140,24 @@
         <h2>Import MP3 or WAV</h2>
         <button class="square close" data-i="close" aria-label="Close"></button>
       </div>
-      <p>
-        Try a clean piano recording starting on beat one. Chords use simultaneous notes. Melody and
-        bass follow the highest and lowest pitches. These are rough estimates.
-      </p>
       <input type="file" aria-label="Choose an MP3 or WAV recording" id="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" />
-      <label class="row"
-        >Tempo (4/4)<input type="number" id="tempo" min="35" max="240" value="84"
-      /></label>
-      <p id="message">Audio stays in this browser. Reopen the same file and tempo to resume.</p>
-      <button class="primary" id="load">Analyze audio</button>
+      <p id="message" role="status">Tempo and first beat are estimated locally in 4/4.</p>
+      <fieldset id="grid" hidden>
+        <div class="row">
+          <label for="tempo">BPM</label>
+          <input type="number" id="tempo" min="20" max="420" step="any" required />
+          <button class="box" id="half" aria-label="Halve tempo">½×</button>
+          <button class="box" id="double" aria-label="Double tempo">2×</button>
+        </div>
+        <div class="row">
+          <label for="offset">Bar 1 (sec)</label>
+          <input type="number" id="offset" min="0" step="0.001" required />
+          <button class="box" id="earlier" aria-label="One beat earlier">−</button>
+          <button class="box" id="later" aria-label="One beat later">+</button>
+        </div>
+        <button class="box" id="preview">Preview with clicks</button>
+      </fieldset>
+      <button class="primary" id="load" disabled>Analyze audio</button>
     </dialog>
     <script type="module" src="src/app.js"></script>
   </body>
