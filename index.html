@@ -39,8 +39,9 @@
               <select id="playback" aria-label="Playback source" hidden>
                 <option value="original">Original</option>
                 <option value="part">Practice part</option>
+                <option value="stem" id="isolated" disabled>Isolated stem</option>
               </select>
-              <b></b><span id="bpm">84 BPM</span><b></b>4/4
+              <b></b><span id="bpm">84 BPM</span><b></b><span id="signature">4/4</span>
             </div>
           </div>
         </div>
@@ -78,6 +79,7 @@
           <button data-track="0" data-i="chord">Chords</button>
           <button data-track="1" data-i="notes">Melody</button>
           <button data-track="2" data-i="bass">Bass</button>
+          <button hidden data-track="3">Voicing</button>
         </div>
         <div class="cluster">
           <button id="back" class="box" data-i="left" aria-label="Previous bar"></button>
@@ -133,7 +135,17 @@
         Use a MIDI keyboard or the on-screen piano for chords. With a microphone, play one note at a
         time. Listening pauses during playback.
       </p>
-      <button class="box" id="demo">Open demo</button>
+      <details id="editGrid">
+        <summary>Edit this bar’s pulse times</summary>
+        <p>Enter pulse starts in seconds, separated by spaces. The first sets the bar line. Editing it also changes where the previous bar ends.</p>
+        <input id="pulses" aria-label="Pulse starts in seconds" />
+        <button class="box" id="applyGrid">Apply timing</button>
+        <p id="editError" role="alert"></p>
+      </details>
+      <div class="row">
+        <button class="box" id="demo">Open demo</button>
+        <button class="box" id="example">Two-bar study</button>
+      </div>
     </dialog>
     <dialog id="upload">
       <div class="row">
@@ -155,6 +167,18 @@
           <button class="box" id="earlier" aria-label="One beat earlier">−</button>
           <button class="box" id="later" aria-label="One beat later">+</button>
         </div>
+        <label class="row">Meter<select id="meter"></select></label>
+        <details>
+          <summary>Tempo, score &amp; stems</summary>
+          <p>Start a new section on each line with seconds, BPM and meter. In 6/8, count two pulses per bar.</p>
+          <textarea id="sections" rows="2" placeholder="12.5 96 3/4" aria-label="Section changes"></textarea>
+          <label for="score">Optional LetMe score (.json)</label>
+          <input type="file" id="score" accept=".json,application/json" />
+          <label for="stems">Aligned stems (optional)</label>
+          <input type="file" id="stems" multiple accept=".wav,.mp3" />
+          <p>Choose vocals.wav, bass.wav or other.wav from the same mix. Select Isolated stem after import to hear each layer.</p>
+          <p>Use a local Basic Pitch or hand-edited score with this recording. Without one, parts are rough estimates.</p>
+        </details>
         <button class="box" id="preview">Preview with clicks</button>
       </fieldset>
       <button class="primary" id="load" disabled>Analyze audio</button>

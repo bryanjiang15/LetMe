@@ -1,6 +1,17 @@
 import { PracticeBar } from "./practice.js"
-import { harmony, chordNames, part } from "./demo.js"
-import { estimateParts, estimatePitch } from "./audio.js"
+import {
+  demoSong,
+  exampleSong,
+  exercise,
+  clip,
+  makeGrid,
+  makeSong,
+  meters,
+  editBeats,
+  validateBeats,
+} from "./timeline.js"
+import { mono, estimatePitch } from "./audio.js"
+import { stretch } from "./stretch.js"
 import { progressStore, fingerprint, recordingKey } from "./storage.js"
 import { listenToMidi } from "./midi.js"
 
@@ -75,14 +86,16 @@ cover()
 const pitches = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"]
 const nameOf = (n) => pitches[n % 12] + (Math.floor(n / 12) - 1),
   freq = (n) => 440 * 2 ** ((n - 69) / 12)
+let song = demoSong(),
+  current = song.bars[0],
+  carried = []
 let track = 0,
   bar = 0,
-  total = 16,
-  bpm = 84,
-  duration = (16 * 240) / 84,
+  total = song.bars.length,
+  duration = song.bars.at(-1).end,
   loop = true,
   recording = null,
-  firstBeat = 0,
+  stems = [],
   events,
   practice,
   timer
@@ -91,14 +104,17 @@ let slots = {},
   whiteCount,
   keyboardRange
 function keyboard() {
-  const low = track === 2 || events.some((e) => e[2].some((n) => n < 45)) ? 33 : 45
-  const high = low === 33 && !events.some((e) => e[2].some((n) => n > 72)) ? 72 : 84
+  const range = [...events.flatMap((e) => e[2]), ...carried.flatMap((e) => e.notes)]
+  let low = track === 2 || range.some((n) => n < 45) ? 33 : 45
+  let high = low === 33 && !range.some((n) => n > 72) ? 72 : 84
+  while (range.some((n) => n < low)) low -= 12
+  while (range.some((n) => n > high)) high += 12
   if (keyboardRange === low + "-" + high) return
   keyboardRange = low + "-" + high
   slots = {}
   keys = {}
   $("keys").replaceChildren()
-  whiteCount = high - low === 39 ? 24 : 31
+  whiteCount = 3 + 7 * ((high - low - 3) / 12) // A through C plus complete octaves
   let w = 0
   for (let n = low; n <= high; n++) {
     const black = pitches[n % 12].length > 1,
@@ -137,11 +153,16 @@ function keyNames() {
           : ""
 }
 $("names").onchange = keyNames
-const id = () => bar + "-" + track
+const id = (i = bar, t = track) => i + "-" + t
 let store = progressStore("afterglow")
+function saved(i, t, groups) {
+  const state = store.read(id(i, t))
+  if (state && (state.revision === JSON.stringify(groups) || (!state.revision && !recording)))
+    return state
+}
 let warned = false
 function save() {
-  if (!store.save(id(), practice.snapshot()) && !warned) {
+  if (!store.save(id(), { ...practice.snapshot(), revision: JSON.stringify(events) }) && !warned) {
     warned = true
     toast("Progress is available for this session only.")
   }
@@ -153,6 +174,7 @@ function toast(msg, delay = 1800) {
   if (msg) timer = setTimeout(() => ($("toast").hidden = true), delay)
 }
 function draw(fresh) {
+  const scale = 100 / (current.end - current.start)
   const { take: s, known, target } = practice,
     roll = $("roll")
   let html = ""
@@ -173,16 +195,23 @@ function draw(fresh) {
   if (target >= 0)
     html +=
       '<div class="activeZone" style="top:' +
-      events[target][0] * 25 +
+      events[target][0] * scale +
       "%;height:" +
-      events[target][1] * 25 +
+      events[target][1] * scale +
       '%"></div>'
-  for (let i = 0; i < 4; i++)
+  current.beats.forEach((at, i) => {
+    const end = current.beats[i + 1] ?? current.end
+    const now =
+      target >= 0 &&
+      current.start + events[target][0] >= at &&
+      current.start + events[target][0] < end
     html +=
       '<button class="beat ' +
-      (target >= 0 && Math.floor(events[target][0]) === i ? "now" : "") +
+      (now ? "now" : "") +
       '" style="top:' +
-      i * 25 +
+      (at - current.start) * scale +
+      "%;height:" +
+      (end - at) * scale +
       '%" data-beat="' +
       i +
       '" title="Listen to beat ' +
@@ -190,9 +219,22 @@ function draw(fresh) {
       '">' +
       (i + 1) +
       "</button>"
+  })
+  for (const e of carried)
+    for (const n of e.notes)
+      html +=
+        '<div class="note carry" style="left:' +
+        (slots[n] - 38 / whiteCount) +
+        "%;width:" +
+        76 / whiteCount +
+        "%;top:0;height:" +
+        (e.end - current.start) * scale +
+        '%">' +
+        nameOf(n) +
+        "</div>"
   for (let i = 0; i < events.length; i++)
     for (let n of known[i]) {
-      let [start, len] = events[i],
+      let [start] = events[i],
         width = 76 / whiteCount
       if (known[i].some((m) => m !== n && Math.abs(slots[m] - slots[n]) < 3))
         width = 47 / whiteCount
@@ -205,33 +247,36 @@ function draw(fresh) {
         "%;left:" +
         (slots[n] - width / 2) +
         "%;top:calc(" +
-        start * 25 +
+        start * scale +
         "% + 4px);height:calc(" +
-        len * 25 +
+        events[i][3][n] * scale +
         '% - 8px)">' +
         nameOf(n) +
         "</div>"
     }
-  if (!recording && track === 0)
-    events.forEach(([start, len, notes], i) => {
-      if (known[i].length === notes.length)
-        html +=
-          '<span class="symbol" style="top:' +
-          (start + len / 2) * 25 +
-          '%">' +
-          chordNames[harmony.indexOf(notes)] +
-          "</span>"
-    })
   roll.innerHTML = html
+  events.forEach(([start, len, notes, , label], i) => {
+    if (label && known[i].length === notes.length) {
+      const el = document.createElement("span")
+      el.className = "symbol"
+      el.style.top = (start + len / 2) * scale + "%"
+      el.textContent = label
+      roll.append(el)
+    }
+  })
   const done = target < 0
   $("retry").disabled = !events.length
   $("feedback").classList.toggle("done", done && events.length > 0)
   $("hint").disabled = done
   $("next").style.display = done && events.length && bar < total - 1 ? "inline-flex" : "none"
   if (done)
-    $("feedback").innerHTML = events.length ? icon("check") + "Bar complete" : "No clear notes"
+    $("feedback").innerHTML = events.length
+      ? icon("check") + "Bar complete"
+      : clip(song.tracks[track], current.start, current.end).length
+        ? "Held from earlier"
+        : "No clear notes"
   else {
-    const sequential = track || (recording && events.every((e) => e[2].length === 1)),
+    const sequential = events.every((e) => e[2].length === 1),
       count = sequential ? s.flat().length : s[target].length,
       of = sequential ? events.length : events[target][2].length
     $("feedback").innerHTML =
@@ -293,26 +338,46 @@ function select(b) {
   if (b < 0 || b >= total) return
   pause()
   bar = b
-  events = recording ? analysis[b][track] : part(b, track)
-  practice = new PracticeBar(events, store.read(id()))
+  current = song.bars[b]
+  events = exercise(song, b, track)
+  practice = new PracticeBar(events, saved(b, track, events))
+  carried = []
+  for (const e of clip(song.tracks[track], current.start, current.end)) {
+    if (!e.held) continue
+    const index = song.bars.findIndex((m) => m.end > e.attack)
+    const groups = exercise(song, index, track)
+    const found = new PracticeBar(groups, saved(index, track, groups)).known
+    const j = groups.findIndex((g) => g[0] === e.attack - song.bars[index].start)
+    carried.push({ ...e, notes: e.notes.filter((n) => found[j]?.includes(n)) })
+  }
+  $("isolated").disabled = !stems[track]
+  if (!stems[track] && $("playback").value === "stem") $("playback").value = "original"
+  $("signature").textContent = current.meter
+  $("bpm").textContent = current.bpm + " BPM"
   keyboard()
-  $("barNo").innerHTML = "Bar " + (b + 1) + " <span>/ " + total + "</span>"
+  $("barNo").innerHTML =
+    (current.pickup ? "Pickup" : "Bar " + (b + 1 - Number(!!song.bars[0].pickup))) +
+    " <span>/ " +
+    (total - Number(!!song.bars[0].pickup)) +
+    "</span>"
   for (const k of ["prev", "back"]) $(k).disabled = !b
   for (const k of ["skip", "forward"]) $(k).disabled = b >= total - 1
   all("[data-track]").forEach((el, i) => {
     el.ariaPressed = i === track
-    el.disabled = !!recording && !analysis.some((parts) => parts[i].length)
+    el.disabled = !song.tracks[i].length && !stems[i]
+    el.hidden = i === 3 && !song.tracks[i].length
   })
   toast("")
   draw()
   wave()
-  clock(firstBeat + b * seconds())
+  clock(current.start)
 }
-const seconds = () => 240 / bpm
+
 const fmt = (t) => Math.floor(t / 60) + ":" + String(Math.floor(t) % 60).padStart(2, "0")
 function clock(t) {
   $("time").innerHTML = fmt(t) + " <span>/ " + fmt(duration) + "</span>"
 }
+let waveform = null
 let startBar = 0,
   visible = 16
 function wave() {
@@ -329,22 +394,23 @@ function wave() {
   if (startBar + visible > total) startBar = total - visible
   const bw = W / visible,
     r = rng(407 + startBar),
-    a = recording?.getChannelData(0)
+    a = waveform
   let html = ""
   for (let i = 0; i < visible; i++) {
     const b = startBar + i,
-      active = bar === b
+      active = bar === b,
+      number = song.bars[b].pickup ? "P" : b + 1 - Number(!!song.bars[0].pickup)
     html +=
       '<button class="' +
       (active ? "chosen" : "") +
       '" aria-label="Bar ' +
-      (b + 1) +
+      number +
       '" aria-pressed="' +
       active +
       '" data-b="' +
       b +
       '">' +
-      (b + 1) +
+      number +
       "</button>"
     const N = Math.floor(bw / 3.45) || 1
     for (let j = 0; j < N; j++) {
@@ -356,8 +422,9 @@ function wave() {
           (0.52 + r() * 0.69) +
         r() * 0.19
       if (a) {
-        let off = Math.floor((firstBeat + (b + t) * seconds()) * recording.sampleRate),
-          length = Math.ceil((seconds() * recording.sampleRate) / N)
+        const { start, end } = song.bars[b]
+        let off = Math.floor((start + t * (end - start)) * recording.sampleRate),
+          length = Math.ceil(((end - start) * recording.sampleRate) / N)
         amp = 0
         for (let p = off; p < off + length && p < a.length; p += 4)
           amp = Math.max(amp, Math.abs(a[p]))
@@ -450,46 +517,49 @@ function pause() {
   quietUntil = performance.now() + 200
   $("play").innerHTML = icon("play")
   $("play").ariaLabel = $("play").title = "Play"
-  clock(firstBeat + bar * seconds())
+  clock(current.start)
 }
+let stretched = null
 function play(beat = null) {
   pause()
   audio()
   playing = true
-  stamp = ctx.currentTime
   $("play").innerHTML = icon("pause")
   $("play").ariaLabel = $("play").title = "Stop"
   bus = ctx.createGain()
   bus.connect(output)
-  const speed = parseFloat($("speed").value),
-    off = firstBeat + seconds() * (bar + (beat ?? 0) / 4),
-    length = Math.min(seconds() / (beat === null ? 1 : 4), duration - off)
-  if (length <= 0) {
-    pause()
-    return
-  }
-  if (recording && $("playback").value === "original") {
+  const speed = parseFloat($("speed").value)
+  const off = current.beats[beat ?? 0],
+    end = beat === null ? current.end : (current.beats[beat + 1] ?? current.end)
+  const length = end - off
+  if (recording && $("playback").value !== "part") {
+    const source = $("playback").value === "stem" ? stems[track] : recording
     const src = ctx.createBufferSource()
-    src.buffer = recording
-    src.playbackRate.value = speed
     src.connect(bus)
-    src.start(0, off, length)
-  } else {
-    const quarter = seconds() / 4 / speed
-    for (const t of !recording && $("mix").checked ? [0, 1, 2] : [track]) {
-      for (const [start, len, notes] of recording ? events : part(bar, t)) {
-        if (beat !== null && (start >= beat + 1 || start + len <= beat)) continue
-        for (let n of notes)
-          tone(
-            n,
-            Math.max(0, start - (beat ?? 0)) * quarter,
-            Math.min(len, beat === null ? 4 : 1) * quarter * 0.97,
-            t,
-            bus,
-          )
+    if (speed === 1) {
+      src.buffer = source
+      src.start(0, off, length)
+    } else {
+      const key = [off, end, speed, track, $("playback").value].join()
+      if (stretched?.key !== key) {
+        const rate = source.sampleRate
+        const channels = Array.from({ length: source.numberOfChannels }, (_, i) =>
+          source.getChannelData(i).subarray(Math.floor(off * rate), Math.ceil(end * rate)),
+        )
+        const data = stretch(channels, rate, speed)
+        const buffer = ctx.createBuffer(data.length, data[0].length, rate)
+        data.forEach((c, i) => buffer.copyToChannel(c, i))
+        stretched = { key, buffer }
       }
+      src.buffer = stretched.buffer
+      src.start()
     }
+  } else {
+    for (const t of !recording && $("mix").checked ? [0, 1, 2] : [track])
+      for (const e of clip(song.tracks[t], off, end))
+        for (const n of e.notes) tone(n, (e.start - off) / speed, (e.end - e.start) / speed, t, bus)
   }
+  stamp = ctx.currentTime
   function tick() {
     const dt = (ctx.currentTime - stamp) * speed
     if (dt >= length) {
@@ -504,7 +574,10 @@ function play(beat = null) {
     }
     clock(off + dt)
     $("cursor").style.display = "block"
-    $("cursor").style.left = (((off + dt - firstBeat) / seconds() - startBar) * 100) / visible + "%"
+    $("cursor").style.left =
+      ((bar - startBar + (off + dt - current.start) / (current.end - current.start)) * 100) /
+        visible +
+      "%"
     frame = requestAnimationFrame(tick)
   }
   tick()
@@ -533,6 +606,8 @@ document.addEventListener("keydown", (e) => {
 })
 $("settings").onclick = () => {
   pause()
+  $("pulses").value = current.beats.join(" ")
+  $("editError").textContent = ""
   $("prefs").showModal()
 }
 $("import").onclick = () => {
@@ -540,24 +615,66 @@ $("import").onclick = () => {
   $("upload").showModal()
 }
 all(".close").forEach((b) => (b.onclick = () => b.closest("dialog").close()))
-$("demo").onclick = () => {
+$("applyGrid").onclick = () => {
+  try {
+    song.bars = editBeats(
+      song.bars,
+      bar,
+      $("pulses").value.trim().split(/\s+/).filter(Boolean).map(Number),
+    )
+    const persisted = store.save(
+      "grid",
+      song.bars.map((b) => b.beats),
+    )
+    $("prefs").close()
+    select(bar)
+    if (!persisted) toast("Timing is available for this session only.")
+  } catch (e) {
+    $("editError").textContent = e.message
+  }
+}
+function openSong(next, title, key, buffer = null, parts = []) {
   stopInput()
-  recording = null
-  firstBeat = 0
-  duration = (16 * 240) / 84
-  bpm = 84
-  track = 0
-  total = 16
-  store = progressStore("afterglow")
-  $("title").textContent = "Afterglow"
-  $("bpm").textContent = "84 BPM"
-  $("kind").hidden = false
-  $("playback").hidden = true
-  $("mixRow").hidden = false
+  song = next
+  store = progressStore(key)
+  const edit = store.read("grid")
+  if (Array.isArray(edit) && edit.length === song.bars.length) {
+    try {
+      const bars = song.bars.map((m, i) => ({
+        ...m,
+        end: edit[i + 1]?.[0] ?? m.end,
+        beats: edit[i],
+        start: edit[i][0],
+      }))
+      bars.forEach((m, i) => validateBeats(bars, i, m.beats))
+      if (bars.at(-1).end === song.bars.at(-1).end) song.bars = bars
+    } catch {
+      /* Ignore malformed browser storage. */
+    }
+  }
+  stems = parts
+  recording = buffer
+  waveform = buffer && mono(buffer)
+  stretched = null
+  duration = song.bars.at(-1).end
+  total = song.bars.length
+  track = Math.max(
+    0,
+    song.tracks.findIndex((t) => t.length),
+  )
+  $("title").textContent = title
+  $("kind").hidden = !!buffer
+  $("playback").hidden = !buffer
+  $("mixRow").hidden = !!buffer
   $("mix").checked = false
+  $("playback").value = "original"
+  $("playback").disabled = !song.tracks.some((t) => t.length) && !parts.some(Boolean)
   $("prefs").close()
+  $("upload").close()
   select(0)
 }
+$("demo").onclick = () => openSong(demoSong(), "Afterglow", "afterglow")
+$("example").onclick = () => openSong(exampleSong(), "Two-bar study", "study-v1")
 let stream,
   listenFrame,
   micRequest = 0,
@@ -660,9 +777,8 @@ window.addEventListener("pagehide", () => {
   pause()
   stopInput()
 })
-let analysis = []
-async function processRecording(buffer, tempo, offset = 0) {
-  const samples = buffer.getChannelData(0).slice(Math.round(offset * buffer.sampleRate))
+async function processRecording(buffer, task) {
+  const samples = mono(buffer)
   const url = new URL("./worker.js", import.meta.url)
   let worker
   try {
@@ -670,7 +786,7 @@ async function processRecording(buffer, tempo, offset = 0) {
     return await new Promise((resolve, reject) => {
       worker.onmessage = (e) => resolve(e.data)
       worker.onerror = reject
-      worker.postMessage([samples, buffer.sampleRate, tempo], [samples.buffer])
+      worker.postMessage([samples, buffer.sampleRate, task], [samples.buffer])
     })
   } finally {
     worker?.terminate()
@@ -689,7 +805,10 @@ function stopPreview() {
   preview = null
   $("preview").textContent = "Preview with clicks"
 }
+for (const m of Object.keys(meters)) $("meter").add(new Option(m, m))
 function clearImport() {
+  $("stems").value = $("score").value = $("sections").value = ""
+  $("meter").value = "4/4"
   taskId++
   stopPreview()
   pending = null
@@ -718,7 +837,7 @@ $("file").onchange = async () => {
     const key = await fingerprint(bytes)
     const buf = await ctx.decodeAudioData(bytes)
     if (id !== taskId) return
-    const grid = await processRecording(buf, null)
+    const grid = await processRecording(buf, "tempo")
     if (id !== taskId) return
     pending = { buf, f, key }
     $("tempo").value = grid.bpm ?? ""
@@ -732,6 +851,15 @@ $("file").onchange = async () => {
     if (id === taskId)
       $("message").textContent = "Could not read this file. Try another MP3 or WAV."
   }
+}
+function importGrid() {
+  return makeGrid(
+    pending.buf.duration,
+    +$("tempo").value,
+    +$("offset").value,
+    $("meter").value,
+    $("sections").value,
+  )
 }
 function updateControls() {
   stopPreview()
@@ -770,9 +898,17 @@ for (const [button, direction] of [
 $("preview").onclick = () => {
   if (preview) return stopPreview()
   audio()
-  const beat = 60 / +$("tempo").value,
-    start = +$("offset").value
-  const length = Math.min(8 * beat, pending.buf.duration - start)
+  let bars
+  try {
+    bars = importGrid()
+      .filter((b) => !b.pickup)
+      .slice(0, 2)
+  } catch (e) {
+    $("message").textContent = e.message
+    return
+  }
+  const start = bars[0].start
+  const length = bars.at(-1).end - start
   const channel = ctx.createGain(),
     src = ctx.createBufferSource()
   channel.connect(output)
@@ -782,17 +918,18 @@ $("preview").onclick = () => {
   src.connect(channel)
   const at = ctx.currentTime + 0.04
   src.start(at, start, length)
-  for (let i = 0; i < 8 && i * beat < length; i++) {
-    const click = ctx.createOscillator(),
-      gain = ctx.createGain(),
-      time = at + i * beat
-    click.frequency.value = i % 4 === 0 ? 1500 : 950
-    gain.gain.setValueAtTime(0.38, time)
-    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055)
-    click.connect(gain).connect(channel)
-    click.start(time)
-    click.stop(time + 0.06)
-  }
+  for (const measure of bars)
+    for (const pulse of measure.beats) {
+      const click = ctx.createOscillator(),
+        gain = ctx.createGain(),
+        time = at + pulse - start
+      click.frequency.value = pulse === measure.start ? 1500 : 950
+      gain.gain.setValueAtTime(0.38, time)
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055)
+      click.connect(gain).connect(channel)
+      click.start(time)
+      click.stop(time + 0.06)
+    }
   src.onended = () => {
     if (preview === channel) stopPreview()
   }
@@ -802,36 +939,57 @@ $("load").onclick = async () => {
   const { buf, f, key: base } = pending
   const tempo = +$("tempo").value,
     offset = +$("offset").value
-  const key = recordingKey(base, tempo, offset)
+  const scoreFile = $("score").files[0]
+  const files = Array.from($("stems").files)
   $("grid").disabled = true
   $("load").disabled = true
   $("message").textContent = "Finding notes…"
   const id = ++taskId
   try {
-    const results = await processRecording(buf, tempo, offset)
+    const bars = importGrid()
+    const parts = []
+    for (const file of files) {
+      const role = file.name.toLowerCase().replace(/\.(wav|mp3)$/, "")
+      const index = ["other", "vocals", "bass"].indexOf(role)
+      if (index < 0 || parts[index]) throw Error("Choose one file each for other, vocals or bass.")
+      const stem = await ctx.decodeAudioData(await file.arrayBuffer())
+      if (id !== taskId) return
+      if (Math.abs(stem.duration - buf.duration) > 0.05)
+        throw Error("Stem length must match the recording.")
+      parts[index] = stem
+      if (index === 0) parts[3] = stem
+    }
+    const results = scoreFile
+      ? JSON.parse(await scoreFile.text())
+      : parts[0] && parts[1] && parts[2]
+        ? {}
+        : await processRecording(buf, "notes")
+    if (!scoreFile) {
+      for (const [i, stem] of parts.entries()) {
+        if (id !== taskId) return
+        if (!stem || i === 3) continue
+        const estimate = await processRecording(stem, "notes")
+        if (i === 0) {
+          results.chords = estimate.chords
+          results.voicing = estimate.voicing
+        } else results[i === 1 ? "melody" : "bass"] = estimate.voicing
+      }
+    }
     if (id !== taskId) return
-    if (!results.length) throw new Error("Empty recording")
-    firstBeat = offset
-    recording = buf
-    duration = buf.duration
-    analysis = results.map(estimateParts)
-    total = results.length
-    bpm = tempo
-    store = progressStore(key)
-    const firstPart = analysis.find((parts) => parts.some((e) => e.length))
-    track = firstPart ? firstPart.findIndex((e) => e.length) : 0
-    $("title").textContent = f.name.replace(/\.(mp3|wav)$/i, "")
-    $("bpm").textContent = bpm + " BPM"
-    $("kind").hidden = true
-    $("mixRow").hidden = true
-    $("playback").hidden = false
-    $("playback").value = "original"
-    $("playback").disabled = !firstPart
-    $("upload").close()
-    select(0)
+    const key = base
+      ? recordingKey(base, tempo, offset) +
+        ":timeline2:" +
+        $("meter").value +
+        ":" +
+        $("sections").value.trim()
+      : null
+    openSong(makeSong(results, bars), f.name.replace(/\.(mp3|wav)$/i, ""), key, buf, parts)
   } catch (e) {
     if (id === taskId)
-      $("message").textContent = "Could not analyze this file. Try another MP3 or WAV."
+      $("message").textContent =
+        e instanceof SyntaxError
+          ? "Invalid score JSON."
+          : e.message || "Could not analyze this file."
   } finally {
     if (id === taskId) $("grid").disabled = $("load").disabled = false
   }

@@ -1,14 +1,14 @@
 # LetMe implementation plan
 
-**Shipped** — Local import, adjustable tempo and first downbeat, playback and self-paced practice. Even at the correct BPM, the analyzer can miss melody notes and invent chord changes.
+**Current build** — The browser uses a continuous note timeline, editable meter and pulse maps, isolated playback for supplied stems and pitch-preserving speed controls. [Local Basic Pitch](README.md#optional-local-transcription) can generate a score from a recording or an existing Demucs stem directory.
 
-**Next milestone** — Capture the current errors, then prove the game can play and score a hand-checked transcription. Use the same references to evaluate transcription and source separation. Keep local practice available throughout.
+**Next milestone** — Compare direct and stem-based transcription on cleared recordings with hand-checked references. The main unresolved problems are melody assignment and inferring harmony when the pitches sound at different times.
 
 **The key example** — Hold C major and a bass C for two bars of 4/4 while the melody plays sixteen eighth notes. The player should hear two measures, identify one chord, play one bass attack and find sixteen melody notes. Changing the melody alone must leave the other two exercises unchanged.
 
 ## What is implemented
 
-| Shipped on main | What players can do |
+| Original feature | What players can do |
 | --- | --- |
 | [Practice and input](https://github.com/bryanjiang15/LetMe/commit/4afc23c) | Practice the 16-bar demo or an imported recording. Choose Chords, Melody or Bass. Use the on-screen piano, Web MIDI or a microphone. Enable octave tolerance, request hints and retry a bar. |
 | [Import and playback](https://github.com/bryanjiang15/LetMe/commit/beec9a1) | Import MP3 or WAV. Hear the original recording by default, or choose **Practice part** for synthesized notes. Navigate the waveform, loop a bar, preview a beat and adjust speed. |
@@ -21,9 +21,9 @@
 - **One wrong note restarts the entire selected bar and part.** Keep discovered notes visible as faded guides. Manual retry follows the same rule.
 - Require a clean replay of every required group. A hint, beat preview or previously discovered note earns no credit by itself. Empty bars cannot pass.
 
-## What goes wrong after alignment
+## Historical baseline before the timeline change
 
-[`src/tempo.js`](src/tempo.js) estimates one tempo and an initial downbeat in 4/4. [`src/app.js`](src/app.js) sends only the first channel from that downbeat onward, dropping any pickup. [`src/audio.js`](src/audio.js) takes one short window per beat, keeps up to four distinct pitch classes from C2 to C6 and merges identical groups within each bar. Only then does `estimateParts` copy the highest and lowest pitches to Melody and Bass. Every multi-note group also becomes a Chords target. The demo has authored subdivisions and chord names. Imports have neither independent voice tracking nor chord recognition.
+In the original version, [`src/tempo.js`](src/tempo.js) estimates one tempo and an initial downbeat in 4/4. [`src/app.js`](src/app.js) sends only the first channel from that downbeat onward, dropping any pickup. [`src/audio.js`](src/audio.js) takes one short window per beat, keeps up to four distinct pitch classes from C2 to C6 and merges identical groups within each bar. Only then does `estimateParts` copy the highest and lowest pitches to Melody and Bass. Every multi-note group also becomes a Chords target. The demo has authored subdivisions and chord names. Imports have neither independent voice tracking nor chord recognition.
 
 These observations come from separate tests using synthetic sine tones at 44.1 kHz with **120 BPM supplied directly** to `analyze`, followed by `estimateParts` and, for the scale, `PracticeBar.play`. They isolate failures that remain even with correct tempo.
 
@@ -39,10 +39,24 @@ These observations come from separate tests using synthetic sine tones at 44.1 k
 
 ## 1. Establish the baseline and fix the timeline
 
-- [ ] Turn the examples above into deterministic fixtures. Keep the current analyzer as a comparison. Save the expected note attacks, releases, roles, chord spans and bar boundaries separately from its output. Include silent passages and right-channel-only audio.
-- [ ] Introduce a song timeline shared by demo, import, playback and exercise generation. Start with hand-authored JSON or MIDI plus verified role and chord annotations. Keep original seconds and stable event IDs. Make display quantization reversible.
-- [ ] Replace fixed four-beat calculations in the roll, waveform, clicks, previews, loops and cursor with the same editable beat and measure map. Preserve audio before the first downbeat. Allow tempo changes, partial bars and explicit beat grouping, including two dotted-quarter pulses in 6/8.
-- [ ] Fix original-audio slowdown in parallel. Changing `AudioBufferSourceNode.playbackRate` alone transposes the recording. Use pitch-preserving time stretching and verify that a 440 Hz tone stays at 440 Hz at 0.5×, 0.75× and 1.25×. Check loop boundaries and cursor alignment.
+- [x] Capture the synthetic cases, including silence and right-channel-only audio, in [benchmark fixtures](benchmark/fixtures.js). Keep the original analyzer for comparison.
+- [x] Share absolute note times and event IDs across the demo, a two-bar study, MP3/WAV analysis and JSON score import. Keep separate targets for chord changes and voicing attacks.
+- [x] Build the roll, waveform, clicks, previews, loops and cursor from the measure map. Allow section changes, pickups, partial measures and pulse edits.
+- [x] Stretch original and stem audio at 0.5×, 0.75× and 1.25×. Synthetic pitch checks use a tolerance of 1.5 Hz at 440 Hz.
+- [ ] Expand references to grade release times, chord labels and confidence independently of pitch-group matching. Check audio quality and loop seams with real performances.
+
+### Synthetic results
+
+Run `npm run benchmark` with Node 22+. The fixtures supply 120 BPM and the intended meter to the new grid. The legacy engine always uses 4/4, so its waltz result includes a segmentation error. The scorer uses exact octaves, ordered pitch groups and unordered chord tones. Each row in the detailed output represents one annotated part and bar. Empty or continuation-only bars are evaluated separately.
+
+| Engine | Exact nonempty | Triggered a reset | Failed to finish | Offered a target | Empty windows with false targets |
+| --- | --- | --- | --- | --- | --- |
+| Original beat sampler | 4/14 | 3/14 | 9/14 | 11/14 | 3/4 |
+| Browser timeline | 10/14 | 2/14 | 4/14 | 13/14 | 0/4 |
+
+A missing event can let the player finish prematurely, so a pass alone does not establish accuracy. The new engine still misses the broken chord, a lead underneath a high note and two exercises in the moving-lead example. These are development fixtures with known timing. They do not measure real-song accuracy or Basic Pitch quality.
+
+### Design targets
 
 | Timeline data | Required behavior |
 | --- | --- |
@@ -88,6 +102,7 @@ Prefer the simplest path that improves exact exercises and reduces unfair resets
 
 ## Verification status
 
-- **Automated** — All 18 existing tests passed with `npm test` on the code at `9d23ce2`. The synthetic observations above were separate probes. Adding them to the suite is pending.
+- **Automated** — `npm test` passes 35 tests including the original 18. The benchmark also shows unresolved cases.
+- **Local checks** — Verified the two-bar study, pickup, tempo and meter changes, score import, supplied stem playback, speed changes and saved pulse edits in Chromium. Ran the Basic Pitch adapter on a generated tone and a synthetic stem directory.
 - **Previously checked** — Chromium coverage includes MP3 and WAV import, both playback modes, alignment previews, manual adjustments, reloads and simulated input.
 - **Open** — Real instruments, other browsers, representative recordings and model comparisons. The synthetic examples establish failure cases only.

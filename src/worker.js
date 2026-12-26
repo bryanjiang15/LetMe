@@ -1,7 +1,10 @@
-import { analyze } from "./audio.js"
+import { detectNotes } from "./audio.js"
 import { detectTempo } from "./tempo.js"
+import { assignParts } from "./parts.js"
 
 self.onmessage = ({ data }) => {
-  const [samples, rate, tempo] = data
-  self.postMessage(tempo == null ? detectTempo(samples, rate) : analyze(samples, rate, tempo))
+  const [samples, rate, task] = data
+  self.postMessage(
+    task === "tempo" ? detectTempo(samples, rate) : assignParts(detectNotes(samples, rate)),
+  )
 }

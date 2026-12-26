@@ -1,4 +1,4 @@
-// A group is [start beat, duration in beats, MIDI pitches].
+// A group starts with [offset, duration, MIDI pitches]. Timing units are opaque here.
 // Only the order of groups affects scoring. A chord can be built one note at a time.
 export class PracticeBar {
   constructor(groups, saved) {
