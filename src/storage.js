@@ -1,7 +1,8 @@
-// Reopening the same WAV at a different tempo creates a different beat grid.
+// Reopening the same recording at a different tempo creates a different beat grid.
 export async function recordingKey(bytes, bpm) {
   if (!globalThis.crypto?.subtle) return null
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))
+  // Keep the original prefix so saved WAV progress survives the MP3 update.
   return "wav-" + bpm + "-" + Array.from(digest, (n) => n.toString(16).padStart(2, "0")).join("")
 }
 

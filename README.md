@@ -17,16 +17,16 @@ Open [localhost:3000](http://localhost:3000). The app uses browser modules and a
 1. Choose **Chords**, **Melody** or **Bass** in the 16-bar demo. Press play to hear the selected part or tap a beat in the roll. Use the waveform to change bars.
 2. Try the on-screen piano, or choose **Microphone** or **MIDI keyboard** below the keys. Microphone input takes one note at a time. Web MIDI needs a supporting browser and a connected keyboard. Stop playback before using either device.
 3. Play chord tones in any order. Play successive chords and single notes in order. Use **Hint** to hear and highlight one pitch. There is no timer.
-4. Try **Import WAV** with a clean piano clip in 4/4 that starts on beat one. Enter the tempo. The local estimates can miss or misclassify notes. Enable **Play original WAV** in Settings to compare with the recording.
+4. Try **Import audio** (MP3 or WAV) with a clean piano clip in 4/4 that starts on beat one. Enter the tempo. The local estimates can miss or misclassify notes. Playback defaults to **Original** for every import. Use the dropdown under the song title to switch to **Practice part** for a synthesized version of the selected track.
 
-LetMe keeps audio on your device. Reopen the same WAV at the same tempo in the same browser and origin to recover your progress when local storage is available. Clearing site data removes it.
+LetMe keeps audio on your device. Reopen the same recording at the same tempo in the same browser and origin to recover your progress when local storage is available. Clearing site data removes it.
 
 ## Development
 
 Run `npm test` with Node.js 22 or newer. The tests use the built-in Node test runner. No package installation is necessary.
 
 - `src/practice.js` handles note matching, retries and saved progress validation.
-- `src/audio.js` and `src/worker.js` handle microphone pitch detection and WAV estimates.
+- `src/audio.js` and `src/worker.js` handle microphone pitch detection and recording estimates.
 - `src/midi.js` handles MIDI note events and device changes.
 - `src/app.js` connects the interface, playback, inputs and local storage.
 

@@ -172,6 +172,13 @@ h1 {
   gap: 10px;
   white-space: nowrap;
 }
+#playback {
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  padding: 0;
+  font-weight: 650;
+}
 .meta b {
   width: 3px;
   height: 3px;

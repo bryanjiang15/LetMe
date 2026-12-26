@@ -16,9 +16,10 @@ Store two sets of notes per group. Discoveries stay on the roll as faded guides.
 | --- | --- | --- |
 | Practice | 16 demo bars, three independent parts, hidden answers, hints, retries and chord labels | The demo uses composed data and synthesized playback. Its waveform is illustrative. Chord labels are available for the demo. |
 | Input | On-screen piano, Web MIDI and microphone with optional octave tolerance | Microphone detection expects isolated pitches. Play chord tones separately or use MIDI for simultaneous notes. |
-| Import | WAV decoding and local analysis in a browser worker | Steady 4/4, manually entered tempo and a downbeat at the start. The estimator checks the first channel once per beat from C2 through C6, keeps up to four pitch classes and merges adjacent identical groups. |
+| Import | MP3 and WAV decoding and local analysis in a browser worker | Steady 4/4, manually entered tempo and a downbeat at the start. The estimator checks the first channel once per beat from C2 through C6, keeps up to four pitch classes and merges adjacent identical groups. |
+| Playback | Each import starts with the original recording. Select **Practice part** under the song title to hear the estimated notes for one track. | The demo uses synthesized playback. |
 | Parts | Chords use simultaneous notes. The highest and lowest notes also supply melody and bass exercises. A single pitch below C3 goes to bass and one at or above C3 goes to melody. | These estimates can overlap. They do not isolate instruments in a full mix. |
-| Progress | Browser storage keeps discoveries and the current attempt by song, bar and part. Reimport the same WAV at the same tempo to resume. | Audio stays local. Private browsing or storage limits can restrict persistence. |
+| Progress | Browser storage keeps discoveries and the current attempt by song, bar and part. Reimport the same recording at the same tempo to resume. | Audio stays local. Private browsing or storage limits can restrict persistence. |
 
 ## Next milestone — reliable answers for full songs
 

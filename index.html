@@ -22,7 +22,7 @@
           >LetMe
         </div>
         <div class="cluster">
-          <button class="box" id="import" data-i="upload">Import WAV</button
+          <button class="box" id="import" data-i="upload">Import audio</button
           ><span class="separator"></span
           ><button class="square" id="settings" aria-label="Settings" data-i="settings"></button>
         </div>
@@ -35,7 +35,12 @@
           <div>
             <h1 id="title">Afterglow</h1>
             <div class="meta">
-              <span id="kind">Demo song</span><b></b><span id="bpm">84 BPM</span><b></b>4/4
+              <span id="kind">Demo song</span>
+              <select id="playback" aria-label="Playback source" hidden>
+                <option value="original">Original</option>
+                <option value="part">Practice part</option>
+              </select>
+              <b></b><span id="bpm">84 BPM</span><b></b>4/4
             </div>
           </div>
         </div>
@@ -132,19 +137,19 @@
     </dialog>
     <dialog id="upload">
       <div class="row">
-        <h2>Import WAV</h2>
+        <h2>Import MP3 or WAV</h2>
         <button class="square close" data-i="close" aria-label="Close"></button>
       </div>
       <p>
         Try a clean piano recording starting on beat one. Chords use simultaneous notes. Melody and
         bass follow the highest and lowest pitches. These are rough estimates.
       </p>
-      <input type="file" aria-label="Choose a WAV recording" id="file" accept=".wav,audio/wav" />
+      <input type="file" aria-label="Choose an MP3 or WAV recording" id="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" />
       <label class="row"
         >Tempo (4/4)<input type="number" id="tempo" min="35" max="240" value="84"
       /></label>
       <p id="message">Audio stays in this browser. Reopen the same file and tempo to resume.</p>
-      <button class="primary" id="load">Analyze WAV</button>
+      <button class="primary" id="load">Analyze audio</button>
     </dialog>
     <script type="module" src="src/app.js"></script>
   </body>

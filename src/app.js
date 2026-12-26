@@ -467,7 +467,7 @@ function play(beat = null) {
     pause()
     return
   }
-  if (recording && $("mix").checked) {
+  if (recording && $("playback").value === "original") {
     const src = ctx.createBufferSource()
     src.buffer = recording
     src.playbackRate.value = speed
@@ -475,7 +475,7 @@ function play(beat = null) {
     src.start(0, off, length)
   } else {
     const quarter = seconds() / 4 / speed
-    for (let t of $("mix").checked ? [0, 1, 2] : [track]) {
+    for (const t of !recording && $("mix").checked ? [0, 1, 2] : [track]) {
       for (const [start, len, notes] of recording ? events : part(bar, t)) {
         if (beat !== null && (start >= beat + 1 || start + len <= beat)) continue
         for (let n of notes)
@@ -549,9 +549,10 @@ $("demo").onclick = () => {
   store = progressStore("afterglow")
   $("title").textContent = "Afterglow"
   $("bpm").textContent = "84 BPM"
-  $("kind").textContent = "Demo song"
+  $("kind").hidden = false
+  $("playback").hidden = true
+  $("mixRow").hidden = false
   $("mix").checked = false
-  $("mixLabel").textContent = "Play all tracks"
   $("prefs").close()
   select(0)
 }
@@ -658,7 +659,7 @@ window.addEventListener("pagehide", () => {
   stopInput()
 })
 let analysis = []
-async function processWav(buffer, tempo) {
+async function processRecording(buffer, tempo) {
   const samples = buffer.getChannelData(0).slice()
   const url = new URL("./worker.js", import.meta.url)
   let worker
@@ -673,6 +674,10 @@ async function processWav(buffer, tempo) {
     worker?.terminate()
   }
 }
+$("playback").onchange = () => {
+  if (playing) play()
+}
+
 let taskId = 0
 $("upload").onclose = () => {
   taskId++
@@ -683,8 +688,8 @@ $("upload").onclose = () => {
 $("load").onclick = async () => {
   const f = $("file").files[0],
     tempo = +$("tempo").value
-  if (!f || !/\.wav$/i.test(f.name)) {
-    $("message").textContent = "Choose a WAV file first."
+  if (!f || !/\.(mp3|wav)$/i.test(f.name)) {
+    $("message").textContent = "Choose an MP3 or WAV file first."
     return
   }
   if (!$("tempo").checkValidity() || !tempo) {
@@ -700,29 +705,29 @@ $("load").onclick = async () => {
     const key = await recordingKey(bytes, tempo)
     const buf = await ctx.decodeAudioData(bytes)
     if (id !== taskId) return
-    const results = await processWav(buf, tempo)
+    const results = await processRecording(buf, tempo)
     if (id !== taskId) return
-    if (!results.some((e) => e.length)) {
-      $("message").textContent = "No clear notes found. Try a solo piano recording."
-      return
-    }
+    if (!results.length) throw new Error("Empty recording")
     recording = buf
     duration = buf.duration
     analysis = results.map(estimateParts)
     total = results.length
     bpm = tempo
     store = progressStore(key)
-    track = analysis.find((parts) => parts.some((e) => e.length)).findIndex((e) => e.length)
-    $("title").textContent = f.name.replace(/\.wav$/i, "")
+    const firstPart = analysis.find((parts) => parts.some((e) => e.length))
+    track = firstPart ? firstPart.findIndex((e) => e.length) : 0
+    $("title").textContent = f.name.replace(/\.(mp3|wav)$/i, "")
     $("bpm").textContent = bpm + " BPM"
-    $("kind").textContent = "WAV · Estimate"
-    $("mixLabel").textContent = "Play original WAV"
-    $("mix").checked = false
+    $("kind").hidden = true
+    $("mixRow").hidden = true
+    $("playback").hidden = false
+    $("playback").value = "original"
+    $("playback").disabled = !firstPart
     $("upload").close()
-    select(analysis.findIndex((parts) => parts[track].length))
+    select(0)
   } catch (e) {
     if (id === taskId)
-      $("message").textContent = "Could not analyze this file. Try an uncompressed WAV."
+      $("message").textContent = "Could not analyze this file. Try another MP3 or WAV."
   } finally {
     if (id === taskId) $("load").disabled = false
   }
