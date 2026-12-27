@@ -21,26 +21,82 @@
             /></svg
           >LetMe
         </div>
-        <div class="cluster">
-          <button class="box" id="import" data-i="upload">Songs</button
+        <div class="cluster" id="playerMenu" hidden>
+          <button class="box" id="import" data-i="upload">Open song</button
           ><span class="separator"></span
           ><button class="square" id="settings" aria-label="Settings" data-i="settings"></button>
         </div>
+        <button id="backToSong" class="box" data-i="left" hidden>Back to practice</button>
       </nav>
     </header>
-    <main class="wrap">
+    <main id="upload" class="wrap" aria-labelledby="songPicker">
+      <div class="intro">
+        <h1 id="songPicker">Learn your song by ear<span>.</span></h1>
+        <p>Open a MIDI file for note-by-note practice. Have an MP3 or WAV? Play along or convert it with the steps below.</p>
+      </div>
+      <div class="importGrid">
+        <section id="drop" aria-label="Import music">
+          <div id="pending" hidden>
+            <div class="row">
+              <strong id="audioName"></strong>
+              <button id="clear" class="square" data-i="close" aria-label="Remove recording"></button>
+            </div>
+            <a id="saveAudio" hidden>Save audio for the transcriber</a>
+            <button class="box" id="listen" data-i="play">Play along without scoring</button>
+          </div>
+          <button id="browse">
+            <span id="fileIcon" data-i="upload"></span>
+            <strong id="dropTitle">Drop your files here</strong>
+            <span id="formats">MIDI, MP3, WAV or a recording with its MIDI</span>
+            <span id="choose">Choose files</span>
+          </button>
+          <input hidden multiple type="file" id="file" accept=".mp3,.wav,.mid,.midi" />
+          <details id="byLink">
+            <summary>Open a direct file link</summary>
+            <form id="linkForm">
+              <input type="url" id="url" placeholder="https://…/song.mid" required aria-label="Direct file URL" />
+              <button class="box">Open</button>
+            </form>
+            <p>Use an HTTPS link to a MIDI, MP3 or WAV file. Streaming and share pages won’t work.</p>
+          </details>
+          <p id="message" role="status"></p>
+        </section>
+        <section id="guide" aria-labelledby="guideTitle">
+          <h2 id="guideTitle">Need a MIDI file?</h2>
+          <ol>
+            <li><strong>Choose a transcriber</strong>
+              <a id="muscriptor" href="https://muscriptor.kyutai.org/" target="_blank" rel="noopener noreferrer">MuScriptor <span>Full song</span></a>
+              <a id="basicPitch" href="https://basicpitch.spotify.com/" target="_blank" rel="noopener noreferrer">Basic Pitch <span>Single instrument</span></a>
+            </li>
+            <li><strong>Convert your audio</strong>
+              <p>Select <b id="sourceFile">your recording</b> in the new tab. Listen back and download the MIDI file.</p>
+              <details id="exportHelp">
+                <summary>Which export settings?</summary>
+                <p id="muHelp"><b>MuScriptor</b> · Choose Download → MIDI file → As played. Leave “Skip empty bars at the start” off, then choose Download .mid.</p>
+                <p id="pitchHelp"><b>Basic Pitch</b> · Drop in a solo recording, preview the notes and download the MIDI.</p>
+              </details>
+            </li>
+            <li><strong>Drop the MIDI here</strong>
+              <p>Return with the .mid or .midi file and pick an instrument. LetMe grades against the MIDI, so transcription errors can affect scoring.</p>
+            </li>
+          </ol>
+        </section>
+      </div>
+      <p class="privacy">LetMe processes files on your device. Opening a transcriber sends no audio. You choose what to share on that site.</p>
+    </main>
+    <main id="player" class="wrap" hidden>
       <section class="song row" aria-label="Song">
         <div class="info cluster">
           <canvas id="art" width="320" height="320" aria-hidden="true"></canvas>
           <div>
-            <h1 id="title">Afterglow</h1>
+            <h1 id="title" tabindex="-1"></h1>
             <div class="meta">
-              <span id="kind">Demo song</span>
+              <span id="kind">MIDI score</span>
               <select id="playback" aria-label="Playback source" hidden>
                 <option value="original">Original</option>
                 <option value="part">Practice part</option>
               </select>
-              <b></b><span id="bpm">84 BPM</span><b></b><span id="signature">4/4</span>
+              <b></b><span id="bpm"></span><b></b><span id="signature"></span>
             </div>
           </div>
         </div>
@@ -74,14 +130,8 @@
         <div id="cursor"></div>
       </section>
       <div class="row toolbar">
-        <span id="freeLabel" hidden>Free play</span>
         <select id="lines" aria-label="Practice instrument" hidden></select>
-        <div class="tabs" aria-label="Practice track">
-          <button data-track="0" data-i="chord">Chords</button>
-          <button data-track="1" data-i="notes">Melody</button>
-          <button data-track="2" data-i="bass">Bass</button>
-          <button hidden data-track="3">Voicing</button>
-        </div>
+        <button id="addMidi" class="box" hidden>Add MIDI</button>
         <div class="cluster">
           <button id="back" class="box" data-i="left" aria-label="Previous bar"></button>
           <div id="barNo"></div>
@@ -112,6 +162,7 @@
           </button>
         </div>
       </div>
+      <p class="rule" id="pairNote" hidden></p>
       <p class="rule" id="rule">One wrong note restarts the bar. Notes you found stay visible.</p>
     </main>
     <dialog id="prefs">
@@ -136,21 +187,6 @@
         Use a MIDI keyboard or the on-screen piano for chords. With a microphone, play one note at a
         time. Listening pauses during playback.
       </p>
-    </dialog>
-    <dialog id="upload" aria-labelledby="songPicker">
-      <div class="row">
-        <h2 id="songPicker">Choose a song</h2>
-        <button class="square close" data-i="close" aria-label="Close"></button>
-      </div>
-      <p class="eyebrow">Scored practice</p>
-      <div id="studies"></div>
-      <button class="songChoice" id="demo"><strong>Afterglow</strong><span>Chords, melody &amp; bass · 16 bars</span></button>
-      <button class="songChoice" id="example"><strong>Two-bar study</strong><span>Chords, melody, bass &amp; voicing</span></button>
-      <p class="eyebrow">Your music</p>
-      <button class="box" id="browse">Open a song</button>
-      <input hidden type="file" id="file" accept=".mp3,.wav,.mid,.midi" />
-      <p id="message" role="status">MIDI opens as a playable score. MP3 and WAV open in free play unless the recording matches a study. Files stay on this device.</p>
-      <small>Pop studies adapted from <a href="https://gclef-cmu.org/multtipop/" target="_blank" rel="noreferrer">MulTTiPop</a> and Colin Raffel’s Lakh MIDI Dataset · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></small>
     </dialog>
     <script type="module" src="src/app.js"></script>
   </body>

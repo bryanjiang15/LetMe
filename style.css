@@ -90,7 +90,6 @@ nav,
 .brand,
 .under,
 .transport,
-.tabs,
 .meta {
   display: flex;
   align-items: center;
@@ -321,31 +320,6 @@ h1 {
 .toolbar {
   margin: clamp(24px, 4vh, 42px) 0 16px;
   gap: 8px;
-}
-.tabs {
-  padding: 4px;
-  background: #eaeae4;
-  border-radius: 12px;
-  gap: 2px;
-}
-.tabs button {
-  height: 36px;
-  font-size: 14px;
-  color: #696b65;
-  padding: 0 17px;
-  gap: 8px;
-}
-.tabs button[aria-pressed="true"] {
-  background: white;
-  color: var(--ink);
-  box-shadow: 0 1px 4px #0002;
-  border-radius: 9px;
-}
-.tabs button[aria-pressed="true"] svg {
-  color: var(--orange);
-}
-.tabs svg {
-  width: 18px;
 }
 #barNo {
   min-width: 91px;
@@ -779,10 +753,6 @@ dialog .primary {
     margin: 18px 0 12px;
     flex-wrap: wrap;
   }
-  .tabs button {
-    padding: 0 10px;
-    font-size: 13px;
-  }
   .toolbar .cluster {
     gap: 6px;
   }
@@ -814,12 +784,8 @@ dialog .primary {
   }
 }
 @media (max-width: 590px) {
-  .tabs,
   .toolbar .cluster {
     width: 100%;
-  }
-  .tabs button {
-    flex: 1;
   }
   .toolbar .separator {
     opacity: 0;
@@ -929,44 +895,143 @@ dialog .primary {
 
 .note { min-height:4px; overflow:hidden }
 .note.carry { opacity:0.55; border-top:2px dashed white }
-#upload { width:min(440px,94vw) }
-#upload .eyebrow {
-  margin:17px 0 7px;
-  font-size:11px;
-  text-transform:uppercase;
-  font-weight:750;
-  letter-spacing:1.3px;
-}
-.songChoice {
-  display:grid;
-  grid-template-columns:1fr auto;
-  justify-items:start;
-  gap:3px;
-  padding:12px 15px;
-  background:white;
-  border:1px solid var(--line);
-  width:100%;
-  text-align:left;
-  margin-top:7px;
-}
-.songChoice:after {
-  content:"›"; grid-area:1 / 2 / 3 / 3; color:var(--orange); font-size:24px;
-}
-.songChoice:hover { border-color:var(--orange); background:#fff6f2 }
-.songChoice span { grid-column:1; font-weight:500; font-size:13px; color:#656761; white-space:normal }
-#browse { width:100%; background:var(--ink); color:white; border:none }
-#message { margin:10px 0; font-size:13px }
-#upload small { display:block; color:var(--sub); font-size:11px; line-height:1.5 }
-#upload a { color:inherit }
 #lines { padding:8px; width:min(340px,100%); text-overflow:ellipsis; border:1px solid var(--line); border-radius:8px }
 #spectrum { width:100%; height:100%; display:block }
-#freeLabel { font-size:15px; font-weight:650 }
-@media (max-width:850px) {
-  .toolbar:has([data-track="3"]:not([hidden])) {flex-wrap:wrap;gap:8px}
-  .tabs:has([data-track="3"]:not([hidden])) button {padding-inline:7px;font-size:12px}
-}
 @media (max-width:590px) {
-  #upload {padding:18px}
   #lines {width:100%}
-  #freeLabel {display:none}
+  .meta {gap:6px; flex-wrap:wrap}
+}
+#upload {
+  width: min(926px, 91vw);
+  margin: clamp(26px, 6vh, 72px) auto 32px;
+  color: #555953;
+  line-height: 1.5;
+}
+.intro { text-align: center; margin-bottom: 34px }
+#songPicker {
+  font-size: clamp(32px, 4.6vw, 52px);
+  letter-spacing: -0.055em;
+  color: var(--ink);
+  white-space: normal;
+  margin-bottom: 12px;
+}
+#songPicker span { color: var(--orange) }
+.intro p { max-width: 530px; margin: auto; font-size: 17px }
+.importGrid {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 22px #36372708;
+  border-radius: 22px;
+}
+.importGrid section { padding: 32px; min-width: 0 }
+#drop { display: flex; flex-direction: column }
+#browse {
+  flex: 1;
+  flex-direction: column;
+  min-height: 204px;
+  padding: 28px 14px;
+  white-space: normal;
+  border-radius: 15px;
+  border: 1.5px dashed #c7c9bf;
+  background: #fafaf7;
+  color: var(--ink);
+}
+#browse:hover, #browse.dragging { background: #fff5ec; border-color: var(--orange) }
+#fileIcon {
+  border-radius: 50%;
+  padding: 14px;
+  color: #c03c11;
+  background: #ffe7d9;
+  margin-bottom: 6px;
+}
+#fileIcon svg { width: 26px; height: 26px }
+#dropTitle { font-size: 20px; letter-spacing: -0.6px }
+#formats { font-size: 14px; color: #5e625b; font-weight: 500 }
+#choose {
+  color: white;
+  background: var(--ink);
+  border-radius: 10px;
+  padding: 11px 23px;
+  margin-top: 12px;
+}
+#browse:hover #choose { background: #383c3b }
+#byLink { margin-top: 18px; font-size: 14px }
+#byLink summary { color: var(--ink); cursor: pointer; text-align: center; font-weight: 650 }
+#linkForm { display: flex; gap: 8px; margin-top: 14px }
+#url { border: 1px solid #cccfc5; border-radius: 10px; padding-inline: 12px; min-width: 0; flex: 1 }
+#byLink p, #message { font-size: 13px; margin: 10px 0 0 }
+#message:empty { display: none }
+#message.error { color: #a32808; font-weight: 650; overflow-wrap: anywhere }
+#pending { margin-bottom: 16px }
+#audioName, #sourceFile, #pairNote { overflow-wrap: anywhere }
+#audioName { color: var(--ink) }
+#clear { flex-shrink: 0 }
+#listen { margin-top: 8px; width: 100% }
+#guide { border-left: 1px solid var(--line); font-size: 14px }
+#guide h2, #guide strong { color: var(--ink) }
+#guide ol { list-style: none; margin: 18px 0 0; padding: 0 }
+#guide li { padding-left: 36px; position: relative; counter-increment: step }
+#guide li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  width: 24px;
+  line-height: 24px;
+  text-align: center;
+  background: #e1f5ea;
+  border-radius: 50%;
+  color: #245441;
+  font-size: 13px;
+  font-weight: 750;
+}
+#guide li + li { margin-top: 18px }
+#guide strong { font-size: 16px }
+#guide p { margin: 4px 0 0 }
+#guide a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 12px;
+  margin-top: 8px;
+}
+#guide a:hover { border-color: #f69571; background: #fff7f2 }
+#guide a::after { content: "";
+  width: 14px;
+  height: 14px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23b53b14' stroke-width='1.7' d='M3 13 13 3M4 3h9v9'/%3E%3C/svg%3E") }
+#guide a span { margin-left: auto; font-weight: 500; color: #60635c; font-size: 12px }
+.privacy { text-align: center; font-size: 13px; margin: 18px auto }
+@media (max-width: 800px) {
+  #upload { width: min(94vw, 520px); margin-top: 26px }
+  .intro { margin-bottom: 20px }
+  .intro p { font-size: 15px }
+  .importGrid { grid-template-columns: 100% }
+  .importGrid section { padding: 20px }
+  #browse { padding: 18px 10px; gap: 5px }
+  #guide { border: none; border-top: 1px solid var(--line) }
+  #guide a { padding: 10px 8px; gap: 5px }
+}
+
+#saveAudio, #exportHelp summary {
+  color: #225c4b;
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 650;
+  margin: 6px 0;
+}
+#exportHelp p { font-size: 13px }
+#guide a.selected { background: #effaf4; border-color: #96ccb5 }
+@media (min-width: 801px) and (max-height: 800px) {
+  #upload { margin-top: 20px }
+  #songPicker { font-size: 38px; margin-bottom: 6px }
+  .intro { margin-bottom: 20px }
+  .importGrid section { padding: 22px }
+  .privacy { margin-top: 10px }
 }

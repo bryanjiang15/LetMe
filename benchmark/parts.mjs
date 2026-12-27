@@ -1,11 +1,10 @@
-// Compare each shipped study against an independently decoded reference.
+// Compare each development fixture against an independently decoded reference.
 // With no folder argument, download only the two public reference MIDIs.
 import { createRequire } from "node:module"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import assert from "node:assert/strict"
-import { studies } from "../src/studies.js"
-import { studySong } from "../src/songs.js"
+import { studies, studySong } from "./studies.js"
 import { fingerprint } from "../src/storage.js"
 import { barScore } from "./metrics.js"
 

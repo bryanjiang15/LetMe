@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { PracticeBar } from "../src/practice.js"
-import { part } from "../src/demo.js"
+import { part } from "../benchmark/demo.js"
 import { progressStore, fingerprint, recordingKey } from "../src/storage.js"
 
 test("a last-note mistake restarts every demo bar and retains earlier discoveries", () => {

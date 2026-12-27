@@ -1,5 +1,3 @@
-import { part, harmony, chordNames } from "./demo.js"
-
 export const roles = ["chords", "melody", "bass", "voicing"]
 // BPM counts audible pulses. Compound meters group eighths in threes.
 export const meters = {
@@ -144,38 +142,4 @@ export function exercise(song, index, track) {
     }
   }
   return groups
-}
-
-export function demoSong() {
-  const bars = makeGrid(round((16 * 240) / 84), 84)
-  const score = { chords: [], melody: [], bass: [] }
-  bars.forEach(({ start, end }, i) => {
-    roles.slice(0, 3).forEach((role, t) => {
-      for (const [at, len, notes] of part(i, t))
-        score[role].push({
-          start: start + (at * 60) / 84,
-          end: Math.min(end, start + ((at + len) * 60) / 84),
-          notes,
-          label: t === 0 ? chordNames[harmony.indexOf(notes)] : undefined,
-        })
-    })
-  })
-  return makeSong(score, bars)
-}
-
-export function exampleSong() {
-  const melody = [64, 67, 69, 71, 72, 71, 69, 67, 64, 62, 64, 67, 69, 67, 64, 60]
-  return makeSong(
-    {
-      chords: [{ start: 0, end: 4, label: "C", notes: [48, 55, 64] }],
-      melody: melody.map((n, i) => ({ start: i / 4, end: (i + 1) / 4, notes: [n] })),
-      bass: [{ start: 0, end: 4, notes: [36] }],
-      voicing: [0, 1.75, 2.5].map((start, i) => ({
-        start,
-        end: [1.75, 2.5, 4][i],
-        notes: [48, 55, 64],
-      })),
-    },
-    makeGrid(4, 120),
-  )
 }

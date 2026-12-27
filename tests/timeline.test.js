@@ -1,15 +1,13 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  demoSong,
-  exampleSong,
   clip,
   makeGrid,
   editBeats,
   makeSong,
   exercise,
 } from "../src/timeline.js"
-import { part } from "../src/demo.js"
+import { part, demoSong, exampleSong } from "../benchmark/demo.js"
 import { PracticeBar } from "../src/practice.js"
 import { stretch } from "../src/stretch.js"
 import { render, sr } from "../benchmark/fixtures.js"

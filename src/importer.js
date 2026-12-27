@@ -1,0 +1,164 @@
+import { classifyFiles, download } from "./imports.js"
+import { freePlay, midiSong } from "./songs.js"
+import { fingerprint } from "./storage.js"
+
+const $ = id => document.getElementById(id)
+const title = file => file.name.replace(/\.[^.]+$/, "")
+
+async function readScore(file) {
+  const bytes = await file.arrayBuffer()
+  if (new TextDecoder().decode(bytes.slice(0, 4)) !== "MThd")
+    throw Error("This isn’t a MIDI file. Download the MIDI export and try again.")
+  const { default: library } = await import("../assets/transcription/midi.js")
+  let midi
+  try { midi = new library.Midi(bytes) } catch {
+    throw Error("Can’t read the MIDI data. Try exporting the score again.")
+  }
+  const score = midiSong(midi)
+  const hash = await fingerprint(bytes)
+  return { score, key: hash && "midi-" + hash }
+}
+
+export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
+  let pending = null, currentAudio = null, request
+
+  function cancel() {
+    request?.abort()
+    $("message").textContent = ""
+    $("url").value = ""
+    $("byLink").open = false
+  }
+  for (const site of ["muscriptor", "basicPitch"]) {
+    $(site).onclick = () => {
+      $("exportHelp").open = true
+      $("muscriptor").classList.toggle("selected", site === "muscriptor")
+      $("basicPitch").classList.toggle("selected", site === "basicPitch")
+      $("muHelp").hidden = site !== "muscriptor"
+      $("pitchHelp").hidden = site !== "basicPitch"
+    }
+  }
+  function setAudio(audio) {
+    const save = $("saveAudio")
+    if (save.href) URL.revokeObjectURL(save.href)
+    save.removeAttribute("href")
+    save.hidden = !audio?.download
+    if (audio?.download) {
+      save.href = URL.createObjectURL(audio.download)
+      save.download = audio.name
+    }
+    pending = audio
+    $("pending").hidden = !audio
+    $("audioName").textContent = audio?.name ?? ""
+    $("sourceFile").textContent = audio?.name ?? "your recording"
+    $("dropTitle").textContent = audio ? "Drop the matching MIDI here" : "Drop your files here"
+    $("choose").textContent = audio ? "Choose MIDI" : "Choose files"
+    $("formats").textContent = audio ? "Use the same recording and start time." : "MIDI, MP3, WAV or a recording with its MIDI"
+    $("file").accept = audio ? ".mid,.midi" : ".mp3,.wav,.mid,.midi"
+  }
+  function start(score, name, key, audio, note = "") {
+    cancel()
+    currentAudio = score.free ? audio : null
+    setAudio(null)
+    openSong(score, name, key, audio?.buffer, note)
+  }
+  function open(audio) {
+    cancel()
+    setAudio(audio)
+    hidePlayer()
+    $("browse").focus()
+  }
+  $("import").onclick = () => open(null)
+  $("addMidi").onclick = () => open(currentAudio)
+  $("backToSong").onclick = () => {
+    cancel()
+    setAudio(null)
+    resumePlayer()
+    $("import").focus()
+  }
+  $("clear").onclick = () => {
+    cancel()
+    setAudio(null)
+    $("browse").focus()
+  }
+  $("listen").onclick = () => start(freePlay(pending.buffer.duration), title(pending), null, pending)
+
+  async function receive(files, link) {
+    request?.abort()
+    request = new AbortController()
+    const { signal } = request
+    const message = $("message")
+    message.textContent = link ? "Downloading…" : "Opening…"
+    message.classList.remove("error")
+    try {
+      if (link) files = [await download(link, signal)]
+      if (signal.aborted) return
+      const { audio, midi } = classifyFiles(files)
+      if (audio) {
+        message.textContent = "Reading recording…"
+        const buffer = await decode(audio)
+        if (signal.aborted) return
+        setAudio({ name: audio.name, buffer, download: link ? audio : null })
+        $("url").value = ""
+        $("byLink").open = false
+      }
+      if (!midi) {
+        message.textContent = ""
+        return
+      }
+      message.textContent = "Reading MIDI…"
+      const { score, key } = await readScore(midi)
+      if (signal.aborted) return
+      // MIDI determines every target and bar. Avoid silent playback for bars
+      // past the end of a shorter recording. Never warp either timeline.
+      if (pending && score.bars.at(-1).end > pending.buffer.duration) {
+        start(score, title(midi), key, null, "MIDI only. The score runs past the end of the recording.")
+      } else {
+        start(score, title(pending ?? midi), key, pending,
+          pending ? "Scored from " + midi.name + ". Switch to Practice part to hear just the MIDI." : "")
+      }
+    } catch (error) {
+      if (signal.aborted) return
+      message.classList.add("error")
+      message.textContent = error.message || "Couldn’t open the file. Try another export."
+    }
+  }
+  $("browse").onclick = () => $("file").click()
+  $("file").onchange = () => {
+    const files = [...$("file").files]
+    $("file").value = ""
+    if (files.length) receive(files)
+  }
+  $("linkForm").onsubmit = event => {
+    event.preventDefault()
+    receive(null, $("url").value.trim())
+  }
+  // A MIDI dropped directly onto free play also belongs to that recording.
+  function acceptFiles(list) {
+    const files = [...list]
+    if ($("upload").hidden) {
+      if ($("prefs").open) return
+      const addScore = files.length === 1 && /\.midi?$/i.test(files[0].name)
+      open(addScore ? currentAudio : null)
+    }
+    receive(files)
+  }
+  document.addEventListener("paste", event => {
+    if (!event.clipboardData?.files.length || $("upload").hidden) return
+    event.preventDefault()
+    acceptFiles(event.clipboardData.files)
+  })
+  document.addEventListener("dragover", event => {
+    if (!event.dataTransfer.types.includes("Files")) return
+    event.preventDefault()
+    if (!$("upload").hidden) $("browse").classList.add("dragging")
+  })
+  document.addEventListener("dragleave", event => {
+    if (!event.relatedTarget) $("browse").classList.remove("dragging")
+  })
+  document.addEventListener("drop", event => {
+    if (!event.dataTransfer.types.includes("Files")) return
+    event.preventDefault()
+    $("browse").classList.remove("dragging")
+    acceptFiles(event.dataTransfer.files)
+  })
+}

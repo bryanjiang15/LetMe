@@ -1,3 +1,5 @@
+import { makeGrid, makeSong } from "../src/timeline.js"
+
 // Melody and bass reductions from MulTTiPop, adapted from Lakh MIDI (CC BY 4.0).
 // Credits and source links in README. Each row is [start tick, duration ticks, MIDI pitch].
 export const studies = [
@@ -71,3 +73,21 @@ export const studies = [
     ],
   },
 ]
+
+// Match the recording itself. Filenames, titles, and matching durations are
+// not sufficient evidence for using a score to grade a performance.
+export function findStudy(hash) {
+  return studies.find(s => hash === s.audioHash || hash === s.midiHash)
+}
+
+export function studySong(study, duration = study.duration) {
+  // Both source files encode absolute time at 60 quarter notes per minute.
+  // Keep the preview's 50 ms encoder lead-in on the same practice grid.
+  const decode = rows => rows.map(([at, length, pitch]) => ({
+    start: at / study.ticks + 0.05,
+    end: (at + length) / study.ticks + 0.05,
+    notes: [pitch],
+  }))
+  const { melody, bass, bpm, offset } = study
+  return makeSong({ melody: decode(melody), bass: decode(bass) }, makeGrid(duration, bpm, offset))
+}
