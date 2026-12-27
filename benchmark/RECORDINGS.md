@@ -56,3 +56,22 @@ I also scored the precomputed MT3, YourMT3+ and MuScriptor MIDI predictions on t
 | MuScriptor medium | 61.4% | 36.7% |
 
 To repeat this check, use the same MIDI links above with `_mt3`, `_yourmt3` or `_muscriptor` before the extension. Run `node benchmark/predictions.mjs path/to/reference.mid path/to/prediction.mid` after setup. These files can run beyond the shorter preview renders. Use a matching audio segment for gameplay.
+
+## Separate parts and local preparation
+
+Run `node benchmark/parts.mjs /path/to/examples` after setup with both pop MIDI files from the table above. Include the published `_muscriptor.mid` files for the second comparison. For the local draft, run `npm run prepare-song -- /path/to/examples/NAME.mp3` once per clip, using its original video ID as NAME. Include Ani_1_01.wav, its .pv labels and its prepared folder for the vocal check. No test file is uploaded.
+
+The control splits each reference into independent one-track MIDI files, writes and decodes each in memory and applies 50 ms of encoder delay. A bar is exact when the complete ordered pitch groups agree, including octave. Empty windows are checked separately.
+
+| Excerpt | Part | Aligned control | Published MuScriptor | Automatic local draft |
+| --- | --- | ---: | ---: | ---: |
+| Toxic | Melody | 7/7 | No separate lead | 0/7 |
+| Toxic | Bass | 10/10 | 2/10 | 0/10 |
+| Fireflies | Melody | 15/15 | 1/15 | 0/15 |
+| Fireflies | Bass | 17/17 | 6/17 | 5/17 |
+
+All 49 nonempty control bars passed without resets. No control target appeared in an empty window. These counts test import fidelity. The published predictions come from different audio, with no Moises separation. We selected choir and electric bass in Fireflies and electric bass in Toxic, allowed trimming, and applied the same delay. Lowering the Fireflies lead an octave helped its opening notes but reduced exact bars to zero. Check individual passages before changing a whole line.
+
+The automatic run used the rendered MP3s, SCNet with 50% overlap, Basic Pitch on vocals and bass and Chordino on the original and bass plus other. The synth leads were poorly represented by the vocal stem. The two charts agreed over 100% of active time in Toxic and 97.6% in Fireflies. Neither has a verified chord reference. On the real MIR-1K Ani_1_01 recording (accompaniment and vocals on separate stereo channels), the local draft matched 137 of 236 voiced reference frames with 178 predicted frames, giving 66.2% pitch-frame F1. These results do not justify grading a player against unchecked output.
+
+Chromium checks covered prepared folders for all three recordings, separate MIDI files, stem playback, note edits, invalid lengths, chart-only practice, octave-independent chords, saved scores and a 390-pixel viewport. For MusicXML we fed a 64-beat test chart into [ChordMini’s piano exporter](https://github.com/ptnghia-j/ChordMiniApp/tree/c91dd4be9d48134e64059cee8315145f713a7796) and altered the first chord in a second copy. The app reduced the repeated harmonies to 30 changes and located the single difference. This checks the file format and comparison logic. We did not run the websites on a user's song.

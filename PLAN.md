@@ -1,8 +1,10 @@
 # LetMe implementation plan
 
+**Phase 1 · external transcription and review** is implemented. [Prepare a song](README.md#phase-1--prepare-a-song) automatically with local models or import website exports. Practice reviewed MIDI and a separate timed progression. Compare full and backing charts, audition discrepancies, edit notes and save the chosen targets. No remote account, scraping or upload is built in.
+
 **Current build** — The browser uses a continuous note timeline, editable meter and pulse maps, isolated playback for supplied stems and pitch-preserving speed controls. Basic Pitch now runs in the import dialog and in the CLI. Reviewed MIDI and JSON can supply targets directly. See [recording tests](benchmark/RECORDINGS.md) for the first real performances and pop arrangement comparisons.
 
-**Next milestone** — Compare direct and stem-based transcription on cleared recordings with hand-checked references. The main unresolved problems are melody assignment and inferring harmony when the pitches sound at different times.
+**Next milestone** — Evaluate additional real vocal and synth leads against independently reviewed notes and chord boundaries. The initial automatic pop tests still fail strict replay. The main unresolved problems are melody assignment and inferring harmony when the pitches sound at different times.
 
 **The key example** — Hold C major and a bass C for two bars of 4/4 while the melody plays sixteen eighth notes. The player should hear two measures, identify one chord, play one bass attack and find sixteen melody notes. Changing the melody alone must leave the other two exercises unchanged.
 

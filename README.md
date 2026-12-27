@@ -14,6 +14,49 @@ Open [localhost:3000](http://localhost:3000). The first start installs the pinne
 
 For static hosting, run `npm run setup` and serve the generated `assets/transcription/` folder with the other static assets. If you only run `python3 -m http.server 3000 --bind 127.0.0.1` on a fresh checkout, the demo, Quick estimate and JSON import work, but Basic Pitch and MIDI import require the build. Use localhost or HTTPS for device permissions.
 
+## Phase 1 · prepare a song
+
+Choose the path that fits your source. A reviewed score is the safest choice for practice because one extra target can prevent a correct performance from passing. [See the recording checks](benchmark/RECORDINGS.md#separate-parts-and-local-preparation).
+
+### Automatic local draft
+
+Install FFmpeg as well as Node.js 22+ and Python 3. Run these commands in this directory, replacing the example with a path to your MP3 or WAV.
+
+```sh
+npm run prepare-song -- "/path/to/song.mp3"
+npm start
+```
+
+1. Open [localhost:3000](http://localhost:3000) and select **Import audio → Prepare a song automatically or load a folder**. Choose the generated `song.letme` directory next to the original. Choose only the prepared folder. The browser reads its files locally.
+2. Check BPM and Bar 1 with **Preview with clicks**. The importer tries the mix, then any available drum estimate. Enter BPM if both fail.
+3. Listen to **Hear melody with mix** and **Hear bass with mix**. Open **Review notes** to edit mistakes. Choose a line and listen from there. Compare chord charts and choose one. Click **Practice parts**.
+
+The command installs optional dependencies in `tools/auto` and downloads the SCNet model on first use. It processes audio locally using [SCNet via audiojs](https://www.npmjs.com/package/@audio/neural-separate), Spotify Basic Pitch and [Chordino](https://www.npmjs.com/package/@audio/mir-chordino). It writes a copy of the recording, isolated WAVs, MIDI for detected notes, full and backing chord charts, and optional drum timing. The backing contains bass and other instruments. Long songs can take several minutes and substantial memory. Use a short excerpt first. Supply a new output folder as a second argument to keep multiple runs. Existing output directories are never overwritten.
+
+**The automatic melody follows vocals.** A synth lead may end up in the accompaniment. Review estimates before treating them as answers. You can replace any one part with an export or clear it, including when you just want the chords. If no notes are detected for a role, the command keeps the WAV and skips its MIDI.
+
+### Reviewed website exports
+
+1. Separate the recording in [Moises](https://moises.ai/features/stem-separation/). Export full-length layers that start at the same time. Use a clean solo track from your DAW if available.
+2. Transcribe the lead and bass separately with [MuScriptor](https://muscriptor.kyutai.org/). Export MIDI for each. Use a melody instrument in place of vocals for electronic music.
+3. Run [ChordMini](https://www.chordmini.me/) on the full mix and optionally on accompaniment with bass, excluding the lead and drums. Export uncompressed Piano Visualizer MusicXML with harmony symbols. Check gaps and use N for silence. A piano MIDI or text-only sheet without timed symbols cannot specify these changes reliably.
+4. In **Import audio**, choose the original song, select **Separate parts** and choose **Match several exports at once**. Example names are `melody.mid`, `bass.mid`, `full.musicxml`, `backing.musicxml`, `melody.wav`, `bass.wav` and `backing.wav`. The optional audio layers must match the original within 50 ms. Unknown or duplicate matches are listed. You can also load any subset in the individual fields with arbitrary names. LetMe does not operate these websites or upload songs to them.
+5. Pick a track in each multi-track MIDI. Adjust delay in milliseconds (positive moves notes later), octave or individual notes. **Trim outside song** clips overhang and removes notes wholly outside the recording. Edited rows use source start and end seconds followed by a pitch such as `Eb4` or `63`. These corrections precede the delay and octave settings.
+
+You can also enter timed changes by hand, paste them, or load a text file. Each line uses seconds or a one-based bar and pulse. The pickup is bar 0. MusicXML positions follow the app’s grid. For example, this progression changes halfway through the second bar of 4/4.
+
+```text
+1:1 Cmaj7
+2:1 Am7
+2:3 F
+3:1 G7
+4:1 N
+```
+
+The two charts are compared by time with matching pitch classes, excluding shared silence. Listen at each difference and edit either chart before choosing it. Agreement cannot establish accuracy. Chords asks for the underlying tones once per change, in any octave. Slash bass is shown in the label and does not add a target. The chart never creates a Voicing exercise. Melody and bass use exactly the selected MIDI lines.
+
+Use **Save combined score** to download the chosen targets and timing. Reopen with the original audio under **MIDI or JSON score**. Audio and the alternate chart are excluded. Keep the source exports to revise them later.
+
 ## Try it
 
 1. Choose **Chords**, **Melody** or **Bass** in the 16-bar demo. Press play to hear the selected part or tap a beat in the roll. Use the waveform to change bars.
@@ -29,11 +72,12 @@ For changing tempo or meter, expand **Tempo changes & stems**. Enter one new sec
 
 Choose a **Note source** before importing.
 
-- **Spotify Basic Pitch** is the default. It works best on one instrument or separate stems. The app resamples to mono at 22,050 Hz, then runs the model with WebAssembly or CPU. Closing the dialog cancels analysis. If loading fails, the app asks you to choose a fallback.
+- **Separate parts** is the default. It loads independent scores and editable chord changes as described above.
+- **Spotify Basic Pitch** works best on one instrument or separate stems. The app resamples to mono at 22,050 Hz, then runs the model with WebAssembly or CPU. Closing the dialog cancels analysis. If loading fails, the app asks you to choose a fallback.
 - **MIDI or JSON score** bypasses transcription. For pop songs, use an aligned, reviewed MIDI export. Select the exact melody and bass tracks by name. Voicing preserves every pitched track, including closely spaced attacks. Channel 10 drums and pitches outside A0–C8 are skipped. Positive MIDI delay shifts notes later. The MIDI tempo map sets note times, while BPM and Bar 1 set the practice grid. Changing BPM does not stretch notes to fit a different recording. Check the result using **Practice part**.
 - **Quick estimate** runs the original spectral detector every 25 ms.
 
-Automatic part assignment still uses register and nearby attacks. It can put accompaniment in Melody or miss bass and repeated notes. Chords groups simultaneous pitches and does not identify chord names. [Recording tests](benchmark/RECORDINGS.md) show where these estimates fail the game's strict replay rule.
+Basic Pitch and Quick estimate assign parts using register and nearby attacks. It can put accompaniment in Melody or miss bass and repeated notes. These two estimates group simultaneous pitches without identifying chord names. [Recording tests](benchmark/RECORDINGS.md) show where these estimates fail the game's strict replay rule.
 
 Playback starts on **Original**. Choose **Practice part** for synthesized notes or **Isolated stem** for an attached layer. Playback speed uses pitch-preserving overlap-add, which can introduce artifacts. The app keeps audio local. Reopen with the same file, grid settings and score to resume in the same browser. Progress from the old beat sampler stays separate. Browser storage holds timing edits and attempts, so clearing it removes progress.
 
@@ -46,7 +90,7 @@ npm ci --prefix tools
 node tools/transcribe.mjs song.wav song.json
 ```
 
-Select the original recording and attach `song.json` under **MIDI or JSON score**. The tool runs the packaged model on CPU and can be slow. Try a short clip first. A full mix uses approximate part assignment. For better isolation, separate the stereo source externally, for example with an installed [Demucs](https://github.com/facebookresearch/demucs) CLI.
+Select the original recording and attach `song.json` under **MIDI or JSON score**. The tool runs the packaged model locally with WASM or CPU and can be slow. Try a short clip first. A full mix uses approximate part assignment. For better isolation, separate the stereo source externally, for example with an installed [Demucs](https://github.com/facebookresearch/demucs) CLI.
 
 ```sh
 demucs -n htdemucs song.wav

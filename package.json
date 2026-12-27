@@ -9,6 +9,7 @@
     "start": "python3 -m http.server 3000 --bind 127.0.0.1",
     "setup": "npm ci --prefix tools && npm run build",
     "build": "node tools/build.mjs",
-    "prestart": "node tools/ensure-build.mjs"
+    "prestart": "node tools/ensure-build.mjs",
+    "prepare-song": "node tools/prepare-song.mjs"
   }
 }

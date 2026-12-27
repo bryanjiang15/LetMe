@@ -1,0 +1,9 @@
+{
+  "name": "letme-auto", "private": true,
+  "dependencies": {
+    "@audio/mir-chordino": "1.0.0",
+    "@audio/mir-nnls-chroma": "1.0.0",
+    "@audio/neural-separate": "0.7.1",
+    "onnxruntime-node": "1.22.0"
+  }
+}

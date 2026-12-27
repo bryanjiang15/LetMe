@@ -961,3 +961,34 @@ dialog summary {cursor: pointer; font-weight: 650}
 }
 #scoreError {color:#aa3611}
 #scoreError:empty {display:none}
+
+/* Independent score import */
+#upload.withParts {width:min(710px, 94%)}
+.withParts .legacyStem, #importError:empty {display:none}
+#partsPanel {border-top:1px solid var(--line)}
+#partsPanel h3 {margin:18px 0 0; font-size:17px}
+#partsPanel a {color:#165944; font-weight:650}
+#partsPanel p {margin:10px 0; font-size:13px}
+.partColumns {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
+.partColumns > div {padding:12px; background:white; border:1px solid var(--line); border-radius:12px}
+#partsPanel input[type="file"] {width:100%; padding:8px; margin:7px 0}
+#partsPanel .row {margin:7px 0}
+#partsPanel input[type="checkbox"] {width:auto}
+#partsPanel textarea {width:100%; padding:9px; line-height:1.5; border:1px solid var(--line); border-radius:7px; resize:vertical}
+#partsPanel .box {width:100%; padding:6px}
+#partsPanel .removePart {padding:3px 6px; font-size:12px; height:auto; text-decoration:underline}
+#partsPanel #partSummary {background:#e1f5ea; padding:10px; border-radius:8px; color:#175a45}
+#importError, #partsPanel #partSummary.invalid {color:#982f10; background:#fff0e9}
+#partsPanel #partSummary.empty {background:transparent; padding:0; color:var(--sub)}
+#partsPanel .pair {display:flex; gap:10px; flex-wrap:wrap}
+#partsPanel .pair label {display:grid; gap:4px}
+#partsPanel .pair input, #partsPanel .pair select {max-width:100%; width:100%}
+@media (max-width:640px) {
+  .partColumns {grid-template-columns:minmax(0,1fr)}
+  #upload {padding:16px}
+}
+#autoHelp code {user-select:all; color:var(--ink)}
+#autoHelp input {padding:9px; margin-top:6px}
+#batchStatus {overflow-wrap:anywhere}
+#batchStatus:empty {display:none}
+#partsPanel textarea {font:13px/1.55 ui-monospace, monospace}

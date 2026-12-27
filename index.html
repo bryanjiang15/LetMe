@@ -111,7 +111,7 @@
           </button>
         </div>
       </div>
-      <p class="rule">One wrong note restarts the bar. Notes you found stay visible.</p>
+      <p class="rule" id="rule">One wrong note restarts the bar. Notes you found stay visible.</p>
     </main>
     <dialog id="prefs">
       <div class="row">
@@ -153,6 +153,11 @@
         <button class="square close" data-i="close" aria-label="Close"></button>
       </div>
       <input type="file" aria-label="Choose an MP3 or WAV recording" id="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" />
+      <details id="autoHelp">
+        <summary>Prepare a song automatically or load a folder</summary>
+        <p>From the repository with FFmpeg installed, run <code>npm run prepare-song -- "song.mp3"</code>. Choose the resulting .letme folder here. The first run downloads models. Audio stays local.</p>
+        <label>Prepared song folder<input id="prepared" type="file" webkitdirectory multiple /></label>
+      </details>
       <p id="message" role="status">Tempo and first beat are estimated locally in 4/4.</p>
       <fieldset id="grid" hidden>
         <div class="row">
@@ -170,12 +175,48 @@
         <label class="row">Meter<select id="meter"></select></label>
         <label class="row">Note source
           <select id="engine">
+            <option value="parts">Separate parts</option>
             <option value="basic">Spotify Basic Pitch</option>
             <option value="score">MIDI or JSON score</option>
             <option value="fast">Quick estimate</option>
           </select>
         </label>
         <p id="engineHelp"></p>
+        <section id="partsPanel" hidden>
+          <p>Separate the song in <a href="https://moises.ai/features/stem-separation/" target="_blank" rel="noopener noreferrer">Moises ↗</a>.
+            Export full-length stems. Use <a href="https://muscriptor.kyutai.org/" target="_blank" rel="noopener noreferrer">MuScriptor ↗</a>
+            on each isolated line. Choose the resulting MIDI files below. LetMe sends no files to these sites.</p>
+          <details>
+            <summary>Match several exports at once</summary>
+            <p>Include melody, vocals or bass in MIDI and stem names. Use full or backing for charts. Ambiguous files stay unassigned. Choose each file below to replace a match.</p>
+            <input id="batch" type="file" multiple aria-label="Match exports" accept=".mid,.midi,.wav,.mp3,.flac,.xml,.musicxml,.txt,.csv,.tsv" />
+          </details>
+          <p id="batchStatus" role="status"></p>
+          <div class="partColumns" id="noteInputs"></div>
+          <h3>Chord progression</h3>
+          <p>Run <a href="https://www.chordmini.me/" target="_blank" rel="noopener noreferrer">ChordMini ↗</a> on the original and optionally on backing without lead or drums. Keep the bass.
+            Load Piano Visualizer MusicXML or enter one change per line using seconds or bar:pulse. Use N for silence. Match BPM, meter and Bar 1 above.</p>
+          <div class="partColumns" id="chartInputs"></div>
+          <div id="comparison" hidden>
+            <p id="agreement"></p>
+            <div id="audition" hidden>
+              <label class="row">Differences<select id="dispute"></select></label>
+              <button class="box" id="listenChange">Hear original here</button>
+            </div>
+            <label class="row">Practice chart<select id="chartChoice">
+              <option value="full">Full mix</option><option value="backing">Backing</option>
+            </select></label>
+          </div>
+          <details>
+            <summary>Optional audio for isolated playback</summary>
+            <p>Use full-length audio matching the original within 50 ms. Include the corresponding score above.</p>
+            <label>Melody<input type="file" id="melodyAudio" accept=".mp3,.wav,.flac" /></label>
+            <label>Bass<input type="file" id="bassAudio" accept=".mp3,.wav,.flac" /></label>
+            <label>Chords<input type="file" id="chordsAudio" accept=".mp3,.wav,.flac" /></label>
+          </details>
+          <p id="partSummary" role="status"></p>
+          <button class="box" id="saveParts" disabled>Save combined score</button>
+        </section>
         <div id="scoreOptions" hidden>
           <input type="file" id="score" aria-label="Aligned MIDI or LetMe JSON score" accept=".mid,.midi,.json,audio/midi,application/json" />
           <div id="mapping" hidden>
@@ -187,15 +228,18 @@
           <p id="scoreError" role="alert"></p>
         </div>
         <details>
-          <summary>Tempo changes &amp; stems</summary>
+          <summary>Tempo changes<span class="legacyStem"> &amp; stems</span></summary>
           <p>Start a new section on each line with seconds, BPM and meter. In 6/8, count two pulses per bar.</p>
           <textarea id="sections" rows="2" placeholder="12.5 96 3/4" aria-label="Section changes"></textarea>
+          <div class="legacyStem">
           <label for="stems">Aligned stems (optional)</label>
           <input type="file" id="stems" multiple accept=".wav,.mp3" />
           <p>Choose vocals.wav, bass.wav or other.wav from the same mix. Select Isolated stem after import to hear each layer.</p>
+          </div>
         </details>
         <button class="box" id="preview">Preview with clicks</button>
       </fieldset>
+      <p id="importError" role="alert"></p>
       <button class="primary" id="load" disabled>Analyze audio</button>
     </dialog>
     <script type="module" src="src/app.js"></script>

@@ -1,3 +1,5 @@
+import { matchFiles, attach } from "./batch.js"
+import { separateParts } from "./independent.js"
 import { PracticeBar } from "./practice.js"
 import {
   demoSong,
@@ -299,7 +301,7 @@ function guess(n, externalInput = false) {
     pause()
     tone(n, 0, 0.85, track)
   }
-  const result = practice.play(n, $("octaves").checked)
+  const result = practice.play(n, (song.progression && track === 0) || $("octaves").checked)
   if (result.type === "ignored") return
   if (result.type === "hit") toast("")
   else {
@@ -340,6 +342,9 @@ function select(b) {
   if (b < 0 || b >= total) return
   pause()
   bar = b
+  $("rule").textContent = song.progression && track === 0
+    ? "Play each chord’s tones in any octave. Play the main chord only. A wrong note restarts the bar."
+    : "One wrong note restarts the bar. Notes you found stay visible."
   current = song.bars[b]
   events = exercise(song, b, track)
   practice = new PracticeBar(events, saved(b, track, events))
@@ -798,12 +803,39 @@ function stopPreview() {
   $("preview").textContent = "Preview with clicks"
 }
 for (const m of Object.keys(meters)) $("meter").add(new Option(m, m))
+const independent = separateParts(updateControls, (time, notes, role) => {
+  stopPreview()
+  audio()
+  const src = ctx.createBufferSource()
+  src.buffer = pending.buf
+  const channel = ctx.createGain()
+  channel.connect(output)
+  const mix = ctx.createGain()
+  mix.gain.value = notes ? 0.45 : 1
+  src.connect(mix).connect(channel)
+  preview = channel
+  $("preview").textContent = "Stop preview"
+  src.onended = () => {
+    if (preview === channel) stopPreview()
+  }
+  const start = Math.max(0, time - 0.35)
+  const end = Math.min(start + (notes ? 5 : 3.35), pending.buf.duration)
+  for (const note of clip(notes ?? [], start, end))
+    tone(note.notes[0], note.start - start, note.end - note.start, role, channel)
+  src.start(ctx.currentTime, start, end - start)
+})
 function clearImport() {
+  independent.reset()
+  $("prepared").value = ""
+  $("batchStatus").textContent = ""
+  $("autoHelp").open = false
+  $("upload").classList.remove("withParts")
+  $("importError").textContent = ""
   analysis.abort()
   analysis = new AbortController()
   $("mapping").hidden = true
   $("scoreError").textContent = ""
-  $("engine").value = "basic"
+  $("engine").value = "parts"
   $("load").textContent = "Analyze audio"
   $("stems").value = $("score").value = $("sections").value = ""
   $("meter").value = "4/4"
@@ -850,6 +882,64 @@ $("file").onchange = async () => {
       $("message").textContent = "Could not read this file. Try another MP3 or WAV."
   }
 }
+async function matchExports(input, folder) {
+  if (!input.files.length) return
+  const files = Array.from(input.files).filter(f => !folder || f.webkitRelativePath.split("/").length === 2)
+  const timing = folder && files.find(f => f.name === "timing.json")
+  const { matched, skipped } = matchFiles(files.filter(f => f !== timing))
+  input.value = ""
+  if (folder) {
+    if (!matched.file) {
+      $("message").textContent = "The folder needs one original.mp3 or original.wav at the top level."
+      return
+    }
+    attach($("file"), matched.file)
+    const recording = matched.file
+    await $("file").onchange()
+    if (pending?.f !== recording) return
+    pending.title = recording.webkitRelativePath.split("/")[0].replace(/\.letme$/i, "")
+    if (timing && !$("tempo").value) {
+      try {
+        const { bpm, offset } = JSON.parse(await timing.text())
+        if (pending?.f !== recording) return
+        if (Number.isFinite(bpm) && bpm >= 20 && bpm <= 420 &&
+            Number.isFinite(offset) && offset >= 0 && offset < pending.buf.duration) {
+          $("tempo").value = bpm
+          $("offset").value = offset.toFixed(3)
+          $("message").textContent = "Estimated from the drum stem. Check with clicks."
+        }
+      } catch {
+        skipped.push("timing.json")
+      }
+      if (pending?.f !== recording) return
+    }
+  }
+  delete matched.file
+  const state = pending
+  if (!state) return
+  // Trigger exactly the same parsers and validation as individual file inputs.
+  const jobs = []
+  for (const [id, file] of Object.entries(matched)) {
+    if (folder && id.endsWith("Audio")) {
+      const role = id.slice(0, -5)
+      const hasScore = role === "chords" ? matched.fullFile || matched.backingFile : matched[role + "File"]
+      if (!hasScore) {
+        skipped.push(file.name)
+        continue
+      }
+    }
+    attach($(id), file)
+    if ($(id).onchange) jobs.push($(id).onchange())
+  }
+  await Promise.all(jobs)
+  if (pending !== state) return
+  $("batchStatus").textContent = (folder ? "Prepared folder loaded. Automatic melody follows vocals. Review it or replace it for synth leads. " : "Matching complete. ") +
+    (skipped.length ? "Check unassigned files · " + skipped.join(", ") : "Check the parts and timing below.")
+  updateControls()
+}
+$("prepared").onchange = () => matchExports($("prepared"), true)
+$("batch").onchange = () => matchExports($("batch"), false)
+
 function importGrid() {
   return makeGrid(
     pending.buf.duration,
@@ -863,13 +953,19 @@ function updateControls() {
   stopPreview()
   if (!pending) return
   const engine = $("engine").value
+  $("partsPanel").hidden = engine !== "parts"
+  $("upload").classList.toggle("withParts", engine === "parts")
+  $("importError").textContent = ""
+  if ($("message").textContent.startsWith("No steady") && $("tempo").checkValidity())
+    $("message").textContent = "Check the first beat and tempo with the click preview."
   $("scoreOptions").hidden = engine !== "score"
   $("engineHelp").textContent = {
+    parts: "Use external transcriptions. Add any combination of melody, bass and chords.",
     basic: "Runs locally. Best with one instrument or stems. Full mixes can produce wrong answers.",
     fast: "Uses LetMe’s simpler pitch detector. Faster, but less reliable.",
     score: "Use a time-aligned MIDI or LetMe JSON file. This skips audio transcription.",
   }[engine]
-  $("load").textContent = engine === "score" ? "Use score" : "Analyze audio"
+  $("load").textContent = engine === "parts" ? "Practice parts" : engine === "score" ? "Use score" : "Analyze audio"
   const tempo = +$("tempo").value,
     offset = +$("offset").value
   const valid = $("tempo").checkValidity()
@@ -880,7 +976,8 @@ function updateControls() {
   $("later").disabled = !valid || offset + 60 / tempo >= pending.buf.duration
   $("preview").disabled = !ready
   const scoreReady = pending.score || (pending.tracks && $("midiDelay").checkValidity())
-  $("load").disabled = !ready || (engine === "score" && !scoreReady)
+  const partsReady = engine !== "parts" || independent.validate(importGrid)
+  $("load").disabled = !ready || !partsReady || (engine === "score" && !scoreReady)
 }
 $("grid").oninput = updateControls
 $("score").onchange = async () => {
@@ -910,6 +1007,14 @@ $("score").onchange = async () => {
     } else {
       const score = JSON.parse(new TextDecoder().decode(bytes))
       makeSong(score, makeGrid(state.buf.duration, 120))
+      if (score.progression === true && score.grid) {
+        const { bpm, offset, meter, sections } = score.grid
+        makeGrid(state.buf.duration, bpm, offset, meter, sections)
+        $("tempo").value = bpm
+        $("offset").value = offset
+        $("meter").value = meter
+        $("sections").value = sections
+      }
       state.score = score
     }
   } catch (error) {
@@ -979,19 +1084,36 @@ $("preview").onclick = () => {
     if (preview === channel) stopPreview()
   }
 }
+async function partsKey(base, tempo, offset, song) {
+  const revision = await fingerprint(new TextEncoder().encode(JSON.stringify([song.bars, song.tracks])))
+  return base && revision ? recordingKey(base, tempo, offset) + ":parts:" + revision : null
+}
+
 $("load").onclick = async () => {
   stopPreview()
-  const { buf, f, key: base } = pending
+  const { buf, f, key: base, title } = pending
   const tempo = +$("tempo").value,
     offset = +$("offset").value
   const engine = $("engine").value
   const files = Array.from($("stems").files)
   $("grid").disabled = true
   $("load").disabled = true
-  $("message").textContent = engine === "score" ? "Opening score…" : "Finding notes…"
+  $("importError").textContent = ""
+  $("load").textContent = engine === "score" || engine === "parts" ? "Opening score…" : "Finding notes…"
   const id = ++taskId
+  let problem = ""
   try {
     const bars = importGrid()
+    if (engine === "parts") {
+      const { score, stems } = await independent.collect(ctx, buf.duration, analysis.signal)
+      if (id !== taskId) return
+      const next = makeSong(score, bars)
+      next.progression = true
+      const key = await partsKey(base, tempo, offset, next)
+      if (id !== taskId) return
+      openSong(next, title || f.name.replace(/\.(mp3|wav)$/i, ""), key, buf, stems)
+      return
+    }
     const score = engine !== "score" ? null : pending.score ??
       midiScore(pending.tracks, $("midiMelody").value, $("midiBass").value,
         Number($("midiDelay").value) / 1000, buf.duration)
@@ -1034,13 +1156,21 @@ $("load").onclick = async () => {
     if (engine === "score" && pending.tracks) {
       preferred = $("midiMelody").value ? 1 : $("midiBass").value ? 2 : 3
     }
-    openSong(makeSong(results, bars), f.name.replace(/\.(mp3|wav)$/i, ""), key, buf, parts, preferred)
+    const next = makeSong(results, bars)
+    let savedKey = key
+    if (engine === "score" && results.progression === true) {
+      next.progression = true
+      savedKey = await partsKey(base, tempo, offset, next)
+      if (id !== taskId) return
+    }
+    openSong(next, title || f.name.replace(/\.(mp3|wav)$/i, ""), savedKey, buf, parts, preferred)
   } catch (e) {
-    if (id === taskId) $("message").textContent = e.message || "Could not analyze this file."
+    problem = e.message || "Could not analyze this file."
   } finally {
     if (id === taskId) {
       $("grid").disabled = false
       updateControls()
+      $("importError").textContent = problem
     }
   }
 }
