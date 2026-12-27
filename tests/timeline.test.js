@@ -12,9 +12,7 @@ import {
 import { part } from "../src/demo.js"
 import { PracticeBar } from "../src/practice.js"
 import { stretch } from "../src/stretch.js"
-import { mono, detectNotes } from "../src/audio.js"
-import { assignParts } from "../src/parts.js"
-import { fixtures, render, sr, bpm } from "../benchmark/fixtures.js"
+import { render, sr } from "../benchmark/fixtures.js"
 
 test("demo retains its exact targets across all 48 practice windows", () => {
   const song = demoSong()
@@ -132,25 +130,4 @@ for (const speed of [0.5, 0.75, 1.25])
     for (let i = 1; i < r.length; i++) if (r[i - 1] <= 0 && r[i] > 0) crossings.push(i)
     const freq = ((crossings.length - 1) * sr) / (crossings.at(-1) - crossings[0])
     assert.ok(Math.abs(freq - 440) < 1.5, String(freq))
-  })
-
-for (const f of fixtures.filter(
-  (f) => !["Arpeggio", "Lead below G5", "Moving lead"].includes(f.name) || f.part === 2,
-))
-  test("local pitch groups for " + f.name, () => {
-    const data = render((f.meter ? 3 : 4) * f.expected.length, f.score)
-    const channels = f.right ? [new Float32Array(data.length), data] : [data]
-    const samples = mono({
-      length: data.length,
-      numberOfChannels: channels.length,
-      getChannelData: (i) => channels[i],
-    })
-    const song = makeSong(
-      assignParts(detectNotes(samples, sr)),
-      makeGrid(samples.length / sr, bpm, 0, f.meter),
-    )
-    assert.deepEqual(
-      song.bars.map((_, i) => exercise(song, i, f.part).map((g) => g[2])),
-      f.expected,
-    )
   })

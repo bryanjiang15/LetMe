@@ -1,15 +1,15 @@
 {
   "name": "letme",
-  "description": "LetMe — learn a piece by ear, one bar at a time",
+  "description": "LetMe \u2014 learn a piece by ear, one bar at a time",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "benchmark": "node benchmark/run.js",
+    "benchmark": "node benchmark/parts.mjs",
     "start": "python3 -m http.server 3000 --bind 127.0.0.1",
     "setup": "npm ci --prefix tools && npm run build",
     "build": "node tools/build.mjs",
     "prestart": "node tools/ensure-build.mjs",
-    "prepare-song": "node tools/prepare-song.mjs"
+    "standalone": "npm run build && node tools/standalone.mjs"
   }
 }

@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { analyze, estimateParts, estimatePitch } from "../src/audio.js"
+import { estimatePitch } from "../src/audio.js"
 import { midiPitch, listenToMidi } from "../src/midi.js"
 
 const rate = 44100
@@ -10,23 +10,6 @@ function beat(...pitches) {
     frequencies.reduce((sum, f) => sum + 0.2 * Math.sin((2 * Math.PI * f * i) / rate), 0),
   )
 }
-
-test("a synthetic piano clip produces chord, top voice and low voice exercises", () => {
-  const chord = beat(48, 64, 67)
-  const samples = new Float32Array([...chord, ...chord, ...beat(69), ...beat(41)])
-  const [groups] = analyze(samples, rate, 120)
-  assert.deepEqual(estimateParts(groups), [
-    [[0, 2, [48, 64, 67]]],
-    [
-      [0, 2, [67]],
-      [2, 1, [69]],
-    ],
-    [
-      [0, 2, [48]],
-      [3, 1, [41]],
-    ],
-  ])
-})
 
 test("microphone estimator recognizes isolated notes and ignores silence", () => {
   for (const note of [36, 48, 55, 60, 69, 84])
