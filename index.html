@@ -168,16 +168,31 @@
           <button class="box" id="later" aria-label="One beat later">+</button>
         </div>
         <label class="row">Meter<select id="meter"></select></label>
+        <label class="row">Note source
+          <select id="engine">
+            <option value="basic">Spotify Basic Pitch</option>
+            <option value="score">MIDI or JSON score</option>
+            <option value="fast">Quick estimate</option>
+          </select>
+        </label>
+        <p id="engineHelp"></p>
+        <div id="scoreOptions" hidden>
+          <input type="file" id="score" aria-label="Aligned MIDI or LetMe JSON score" accept=".mid,.midi,.json,audio/midi,application/json" />
+          <div id="mapping" hidden>
+            <label class="row">Melody<select id="midiMelody"></select></label>
+            <label class="row">Bass<select id="midiBass"></select></label>
+            <label class="row">MIDI delay (ms)<input id="midiDelay" type="number" step="1" value="0" required /></label>
+            <p>Voicing uses all pitched tracks. Select a track above to practice it on its own.</p>
+          </div>
+          <p id="scoreError" role="alert"></p>
+        </div>
         <details>
-          <summary>Tempo, score &amp; stems</summary>
+          <summary>Tempo changes &amp; stems</summary>
           <p>Start a new section on each line with seconds, BPM and meter. In 6/8, count two pulses per bar.</p>
           <textarea id="sections" rows="2" placeholder="12.5 96 3/4" aria-label="Section changes"></textarea>
-          <label for="score">Optional LetMe score (.json)</label>
-          <input type="file" id="score" accept=".json,application/json" />
           <label for="stems">Aligned stems (optional)</label>
           <input type="file" id="stems" multiple accept=".wav,.mp3" />
           <p>Choose vocals.wav, bass.wav or other.wav from the same mix. Select Isolated stem after import to hear each layer.</p>
-          <p>Use a local Basic Pitch or hand-edited score with this recording. Without one, parts are rough estimates.</p>
         </details>
         <button class="box" id="preview">Preview with clicks</button>
       </fieldset>

@@ -946,3 +946,18 @@ dialog summary {cursor: pointer; font-weight: 650}
   .toolbar:has([data-track="3"]:not([hidden])) {flex-wrap:wrap;gap:8px}
   .tabs:has([data-track="3"]:not([hidden])) button {padding-inline:7px;font-size:12px}
 }
+#grid select {
+  max-width: 68%;
+  min-width: 0;
+  border: 1px solid #dadbd4;
+  border-radius: 7px;
+  padding: 8px;
+  background: white;
+  text-overflow: ellipsis;
+}
+#engineHelp, #mapping p {
+  margin: 6px 0 12px;
+  font-size: 13px;
+}
+#scoreError {color:#aa3611}
+#scoreError:empty {display:none}

@@ -13,6 +13,8 @@ import {
 import { mono, estimatePitch } from "./audio.js"
 import { stretch } from "./stretch.js"
 import { progressStore, fingerprint, recordingKey } from "./storage.js"
+import { analyzeRecording } from "./analysis.js"
+import { midiTracks, midiScore } from "./score.js"
 import { listenToMidi } from "./midi.js"
 
 const $ = (id) => document.getElementById(id),
@@ -633,7 +635,7 @@ $("applyGrid").onclick = () => {
     $("editError").textContent = e.message
   }
 }
-function openSong(next, title, key, buffer = null, parts = []) {
+function openSong(next, title, key, buffer = null, parts = [], preferredTrack = null) {
   stopInput()
   song = next
   store = progressStore(key)
@@ -658,10 +660,7 @@ function openSong(next, title, key, buffer = null, parts = []) {
   stretched = null
   duration = song.bars.at(-1).end
   total = song.bars.length
-  track = Math.max(
-    0,
-    song.tracks.findIndex((t) => t.length),
-  )
+  track = preferredTrack ?? Math.max(0, song.tracks.findIndex((t) => t.length))
   $("title").textContent = title
   $("kind").hidden = !!buffer
   $("playback").hidden = !buffer
@@ -671,7 +670,8 @@ function openSong(next, title, key, buffer = null, parts = []) {
   $("playback").disabled = !song.tracks.some((t) => t.length) && !parts.some(Boolean)
   $("prefs").close()
   $("upload").close()
-  select(0)
+  const first = song.tracks[track][0]?.start ?? 0
+  select(Math.max(0, song.bars.findIndex((m) => m.end > first)))
 }
 $("demo").onclick = () => openSong(demoSong(), "Afterglow", "afterglow")
 $("example").onclick = () => openSong(exampleSong(), "Two-bar study", "study-v1")
@@ -777,20 +777,12 @@ window.addEventListener("pagehide", () => {
   pause()
   stopInput()
 })
-async function processRecording(buffer, task) {
-  const samples = mono(buffer)
-  const url = new URL("./worker.js", import.meta.url)
-  let worker
-  try {
-    worker = new Worker(url, { type: "module" })
-    return await new Promise((resolve, reject) => {
-      worker.onmessage = (e) => resolve(e.data)
-      worker.onerror = reject
-      worker.postMessage([samples, buffer.sampleRate, task], [samples.buffer])
-    })
-  } finally {
-    worker?.terminate()
-  }
+let analysis = new AbortController()
+function processRecording(buffer, task, label = "mix") {
+  return analyzeRecording(buffer, task, analysis.signal, (fraction) => {
+    const status = fraction === 1 ? "Grouping notes…" : Math.floor(fraction * 100) + "%"
+    $("message").textContent = "Basic Pitch · " + label + " · " + status
+  })
 }
 $("playback").onchange = () => {
   if (playing) play()
@@ -807,6 +799,12 @@ function stopPreview() {
 }
 for (const m of Object.keys(meters)) $("meter").add(new Option(m, m))
 function clearImport() {
+  analysis.abort()
+  analysis = new AbortController()
+  $("mapping").hidden = true
+  $("scoreError").textContent = ""
+  $("engine").value = "basic"
+  $("load").textContent = "Analyze audio"
   $("stems").value = $("score").value = $("sections").value = ""
   $("meter").value = "4/4"
   taskId++
@@ -863,6 +861,15 @@ function importGrid() {
 }
 function updateControls() {
   stopPreview()
+  if (!pending) return
+  const engine = $("engine").value
+  $("scoreOptions").hidden = engine !== "score"
+  $("engineHelp").textContent = {
+    basic: "Runs locally. Best with one instrument or stems. Full mixes can produce wrong answers.",
+    fast: "Uses LetMe’s simpler pitch detector. Faster, but less reliable.",
+    score: "Use a time-aligned MIDI or LetMe JSON file. This skips audio transcription.",
+  }[engine]
+  $("load").textContent = engine === "score" ? "Use score" : "Analyze audio"
   const tempo = +$("tempo").value,
     offset = +$("offset").value
   const valid = $("tempo").checkValidity()
@@ -871,9 +878,47 @@ function updateControls() {
   $("double").disabled = !valid || tempo > 210
   $("earlier").disabled = !valid || offset <= 0
   $("later").disabled = !valid || offset + 60 / tempo >= pending.buf.duration
-  $("load").disabled = $("preview").disabled = !ready
+  $("preview").disabled = !ready
+  const scoreReady = pending.score || (pending.tracks && $("midiDelay").checkValidity())
+  $("load").disabled = !ready || (engine === "score" && !scoreReady)
 }
 $("grid").oninput = updateControls
+$("score").onchange = async () => {
+  const state = pending
+  if (!state) return
+  const file = $("score").files[0]
+  const current = () => pending === state && $("score").files[0] === file
+  state.tracks = state.score = null
+  $("mapping").hidden = true
+  $("scoreError").textContent = ""
+  updateControls()
+  if (!file) return
+  try {
+    const bytes = await file.arrayBuffer()
+    if (!current()) return
+    if (/\.midi?$/i.test(file.name)) {
+      const { default: library } = await import("../assets/transcription/midi.js")
+      if (!current()) return
+      const tracks = midiTracks(new library.Midi(bytes), state.buf.duration)
+      for (const id of ["midiMelody", "midiBass"]) {
+        $(id).replaceChildren(new Option("Estimate from notes", ""))
+        tracks.forEach((t, i) => $(id).add(new Option(t.label, i)))
+      }
+      $("midiDelay").value = "0"
+      state.tracks = tracks
+      $("mapping").hidden = false
+    } else {
+      const score = JSON.parse(new TextDecoder().decode(bytes))
+      makeSong(score, makeGrid(state.buf.duration, 120))
+      state.score = score
+    }
+  } catch (error) {
+    if (current()) $("scoreError").textContent = error instanceof SyntaxError
+      ? "Invalid score JSON."
+      : "Could not read score. " + (error.message || error)
+  }
+  if (current()) updateControls()
+}
 for (const [button, factor] of [
   ["half", 0.5],
   ["double", 2],
@@ -939,14 +984,17 @@ $("load").onclick = async () => {
   const { buf, f, key: base } = pending
   const tempo = +$("tempo").value,
     offset = +$("offset").value
-  const scoreFile = $("score").files[0]
+  const engine = $("engine").value
   const files = Array.from($("stems").files)
   $("grid").disabled = true
   $("load").disabled = true
-  $("message").textContent = "Finding notes…"
+  $("message").textContent = engine === "score" ? "Opening score…" : "Finding notes…"
   const id = ++taskId
   try {
     const bars = importGrid()
+    const score = engine !== "score" ? null : pending.score ??
+      midiScore(pending.tracks, $("midiMelody").value, $("midiBass").value,
+        Number($("midiDelay").value) / 1000, buf.duration)
     const parts = []
     for (const file of files) {
       const role = file.name.toLowerCase().replace(/\.(wav|mp3)$/, "")
@@ -959,16 +1007,14 @@ $("load").onclick = async () => {
       parts[index] = stem
       if (index === 0) parts[3] = stem
     }
-    const results = scoreFile
-      ? JSON.parse(await scoreFile.text())
-      : parts[0] && parts[1] && parts[2]
-        ? {}
-        : await processRecording(buf, "notes")
-    if (!scoreFile) {
+    const results = score ?? (parts[0] && parts[1] && parts[2]
+      ? {}
+      : await processRecording(buf, engine))
+    if (!score) {
       for (const [i, stem] of parts.entries()) {
         if (id !== taskId) return
         if (!stem || i === 3) continue
-        const estimate = await processRecording(stem, "notes")
+        const estimate = await processRecording(stem, engine, ["other", "vocals", "bass"][i])
         if (i === 0) {
           results.chords = estimate.chords
           results.voicing = estimate.voicing
@@ -981,17 +1027,21 @@ $("load").onclick = async () => {
         ":timeline2:" +
         $("meter").value +
         ":" +
-        $("sections").value.trim()
+        $("sections").value.trim() +
+        (engine === "fast" ? "" : ":" + engine)
       : null
-    openSong(makeSong(results, bars), f.name.replace(/\.(mp3|wav)$/i, ""), key, buf, parts)
+    let preferred = null
+    if (engine === "score" && pending.tracks) {
+      preferred = $("midiMelody").value ? 1 : $("midiBass").value ? 2 : 3
+    }
+    openSong(makeSong(results, bars), f.name.replace(/\.(mp3|wav)$/i, ""), key, buf, parts, preferred)
   } catch (e) {
-    if (id === taskId)
-      $("message").textContent =
-        e instanceof SyntaxError
-          ? "Invalid score JSON."
-          : e.message || "Could not analyze this file."
+    if (id === taskId) $("message").textContent = e.message || "Could not analyze this file."
   } finally {
-    if (id === taskId) $("grid").disabled = $("load").disabled = false
+    if (id === taskId) {
+      $("grid").disabled = false
+      updateControls()
+    }
   }
 }
 

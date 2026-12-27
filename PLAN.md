@@ -1,6 +1,6 @@
 # LetMe implementation plan
 
-**Current build** — The browser uses a continuous note timeline, editable meter and pulse maps, isolated playback for supplied stems and pitch-preserving speed controls. [Local Basic Pitch](README.md#optional-local-transcription) can generate a score from a recording or an existing Demucs stem directory.
+**Current build** — The browser uses a continuous note timeline, editable meter and pulse maps, isolated playback for supplied stems and pitch-preserving speed controls. Basic Pitch now runs in the import dialog and in the CLI. Reviewed MIDI and JSON can supply targets directly. See [recording tests](benchmark/RECORDINGS.md) for the first real performances and pop arrangement comparisons.
 
 **Next milestone** — Compare direct and stem-based transcription on cleared recordings with hand-checked references. The main unresolved problems are melody assignment and inferring harmony when the pitches sound at different times.
 
@@ -102,7 +102,7 @@ Prefer the simplest path that improves exact exercises and reduces unfair resets
 
 ## Verification status
 
-- **Automated** — `npm test` passes 35 tests including the original 18. The benchmark also shows unresolved cases.
+- **Automated** — `npm test` passes 40 tests including the original 18. The benchmark also shows unresolved cases.
 - **Local checks** — Verified the two-bar study, pickup, tempo and meter changes, score import, supplied stem playback, speed changes and saved pulse edits in Chromium. Ran the Basic Pitch adapter on a generated tone and a synthetic stem directory.
 - **Previously checked** — Chromium coverage includes MP3 and WAV import, both playback modes, alignment previews, manual adjustments, reloads and simulated input.
-- **Open** — Real instruments, other browsers, representative recordings and model comparisons. The synthetic examples establish failure cases only.
+- **Open** — Other browsers, more singers and genres, and automatic source separation on held-out recordings. Both automatic paths failed strict melody replay on the two pop arrangements.

@@ -1,6 +1,9 @@
 {
   "dependencies": {
     "@spotify/basic-pitch": "1.0.1",
-    "@tensorflow/tfjs": "3.21.0"
+    "@tensorflow/tfjs": "3.21.0",
+    "@tensorflow/tfjs-backend-wasm": "3.21.0",
+    "@tonejs/midi": "2.0.28",
+    "esbuild": "0.25.12"
   }
 }
