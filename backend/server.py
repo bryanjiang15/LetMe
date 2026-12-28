@@ -43,10 +43,22 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_error(404)
             return None
         if urlsplit(self.path).path in ("/", "/index.html"):
+            # Version every module, not just the entry script. An old dependency
+            # missing a newly imported export prevents all input handlers loading.
+            imports = {
+                url: f"{url}?v={Path(url[1:]).stat().st_mtime_ns}"
+                for url in PUBLIC if url.startswith("/src/")
+            }
+            mapping = json.dumps({"imports": imports}).replace("<", r"\u003c")
             html = (
                 Path("index.html")
                 .read_bytes()
                 .replace(b'<html lang="en">', b'<html lang="en" data-local>')
+                .replace(
+                    b"</head>",
+                    f'<script type="importmap">{mapping}</script></head>'.encode(),
+                )
+                .replace(b'src="src/app.js"', f'src="{imports["/src/app.js"]}"'.encode())
             )
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
