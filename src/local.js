@@ -38,7 +38,20 @@ export function localSong(result, stems, duration) {
   return { bars, tracks, names, sources, harmony, estimated: true }
 }
 
-export async function analyze(file, duration, signal, progress) {
+// Keep the analyzer's original 16-bit samples for storage. AudioBuffers
+// belong to the current page and cannot be structured-cloned by IndexedDB.
+export function restoreSong({ result, stems }, duration) {
+  const buffers = {}
+  for (const [role, pcm] of Object.entries(stems)) {
+    const buffer = new AudioBuffer({ length: pcm.length, sampleRate: 14700, numberOfChannels: 1 })
+    const channel = buffer.getChannelData(0)
+    for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i] / 32768
+    buffers[role] = buffer
+  }
+  return localSong(result, buffers, duration)
+}
+
+export async function analyze(file, signal, progress) {
   const response = await fetch("/analyze", {
     method: "POST", body: file, signal, credentials: "omit", mode: "same-origin",
     headers: { "Content-Type": "application/octet-stream" },
@@ -61,13 +74,9 @@ export async function analyze(file, duration, signal, progress) {
       if (data.status) progress(data.status)
       if (data.stem) {
         const bytes = Uint8Array.from(atob(data.pcm), c => c.charCodeAt(0))
-        const pcm = new Int16Array(bytes.buffer)
-        const buffer = new AudioBuffer({ length: pcm.length, sampleRate: 14700, numberOfChannels: 1 })
-        const channel = buffer.getChannelData(0)
-        for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i] / 32768
-        stems[data.stem] = buffer
+        stems[data.stem] = new Int16Array(bytes.buffer)
       }
-      if (data.result) return localSong(data.result, stems, duration)
+      if (data.result) return { result: data.result, stems }
     }
   }
   throw Error("The local analyzer stopped before finishing.")

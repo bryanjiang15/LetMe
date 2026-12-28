@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { localSong } from "../src/local.js"
+import { analyze, localSong, restoreSong } from "../src/local.js"
 import { exercise } from "../src/timeline.js"
 
 const result = {
@@ -78,4 +78,38 @@ test("a percussion-only analysis can play the original without creating targets"
   assert.equal(song.tracks[0].length, 0)
   assert.deepEqual(song.harmony, chords)
   assert.match(song.names[0], /listen only/)
+})
+
+test("streamed estimates and PCM survive a structured clone without reanalysis", async t => {
+  const pcm = new Int16Array([-32768, 0, 16384, 32767])
+  const body = [
+    { status: "Separating" },
+    { stem: "bass", pcm: Buffer.from(pcm.buffer).toString("base64") },
+    { result },
+  ].map(line => JSON.stringify(line) + "\n").join("")
+  t.mock.method(globalThis, "fetch", async () => new Response(body))
+  const statuses = []
+  const analysis = await analyze(new Blob(), undefined, status => statuses.push(status))
+  const saved = structuredClone(analysis)
+  assert.deepEqual(statuses, ["Separating"])
+  assert.deepEqual(saved.stems.bass, pcm)
+  const original = globalThis.AudioBuffer
+  t.after(() => {
+    if (original) globalThis.AudioBuffer = original
+    else delete globalThis.AudioBuffer
+  })
+  globalThis.AudioBuffer = class {
+    constructor({ length, sampleRate }) {
+      this.sampleRate = sampleRate
+      this.data = new Float32Array(length)
+    }
+    getChannelData() { return this.data }
+  }
+  const restored = restoreSong(saved, 4)
+  assert.equal(restored.sources[0], undefined)
+  assert.equal(restored.sources[1].sampleRate, 14700)
+  assert.deepEqual([...restored.sources[1].data], [-1, 0, 0.5, 32767 / 32768])
+  assert.deepEqual(restored.tracks, localSong(result, {}, 4).tracks)
+  assert.deepEqual(restored.harmony, localSong(result, {}, 4).harmony)
+  assert.equal(fetch.mock.calls.length, 1)
 })

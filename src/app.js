@@ -550,9 +550,9 @@ function audio() {
 $("volume").oninput = () => {
   if (output) output.gain.value = $("volume").value / 100
 }
-function tone(n, delay, length, t, dest) {
+function tone(n, delay, length, t, dest, scheduled) {
   audio()
-  const at = ctx.currentTime + delay
+  const at = scheduled ?? ctx.currentTime + delay
   if (!dest) quietUntil = performance.now() + length * 1000 + 180
   const harmonics =
     t === 0
@@ -578,8 +578,10 @@ function pause() {
   if (!playing) return
   playing = false
   cancelAnimationFrame(frame)
-  if (liveSource) liveSource.stop()
-  liveSource = null
+  clearTimeout(noteTimer)
+  for (const src of liveSources) src.stop()
+  liveSources = []
+  gains = {}
   bus.disconnect()
   $("cursor").style.display = "none"
   quietUntil = performance.now() + 200
@@ -587,7 +589,46 @@ function pause() {
   $("play").ariaLabel = $("play").title = "Play"
   clock(current.start)
 }
-let stretched = null, liveSource = null
+const layers = ["original", "isolated", "part"]
+const level = name => $(name + "Level")
+let gains = {}, liveSources = [], noteTimer
+const stretched = new Map()
+
+function updateMix() {
+  for (const name of layers) {
+    const input = level(name)
+    input.nextElementSibling.value = input.value + "%"
+    gains[name]?.gain.setTargetAtTime(input.value / 100, ctx.currentTime, 0.008)
+  }
+}
+function solo(name) {
+  for (const layer of layers) level(layer).value = layer === name ? 100 : 0
+  updateMix()
+}
+for (const name of layers) {
+  level(name).oninput = () => {
+    $("playback").value = "custom"
+    updateMix()
+  }
+}
+
+function prepareBuffer(name, source, off, end, speed) {
+  if (speed === 1) return source
+  const key = [off, end, speed, track].join()
+  if (stretched.get(name)?.key !== key) {
+    const rate = source.sampleRate
+    const channels = Array.from({ length: source.numberOfChannels }, (_, i) =>
+      source.getChannelData(i).subarray(Math.floor(off * rate), Math.ceil(end * rate)),
+    )
+    const data = stretch(channels, rate, speed)
+    const buffer = ctx.createBuffer(data.length, data[0].length, rate)
+    data.forEach((c, i) => buffer.copyToChannel(c, i))
+    stretched.set(name, { key, buffer })
+  }
+  return stretched.get(name).buffer
+}
+
+
 function play(beat = null, segment = null) {
   pause()
   audio()
@@ -599,42 +640,55 @@ function play(beat = null, segment = null) {
   const speed = parseFloat($("speed").value)
   // Let the original audio run continuously across visual section boundaries.
   const continuous = !loop && speed === 1 && beat === null && !segment &&
-    (song.free || (song.estimated && $("playback").value !== "part"))
+    (song.free || song.estimated)
   const off = segment?.start ?? current.beats[beat ?? 0]
   const end = segment ? segment.end : continuous ? duration
     : beat === null ? current.end : (current.beats[beat + 1] ?? current.end)
   const length = end - off
-  if (recording && $("playback").value !== "part") {
-    const source = $("playback").value === "isolated" ? song.sources[track] : recording
-    const src = ctx.createBufferSource()
-    liveSource = src
-    src.connect(bus)
-    if (speed === 1) {
-      src.buffer = source
-      src.start(0, off, length)
-    } else {
-      const key = [off, end, speed, track, $("playback").value].join()
-      if (stretched?.key !== key) {
-        const rate = source.sampleRate
-        const channels = Array.from({ length: source.numberOfChannels }, (_, i) =>
-          source.getChannelData(i).subarray(Math.floor(off * rate), Math.ceil(end * rate)),
-        )
-        const data = stretch(channels, rate, speed)
-        const buffer = ctx.createBuffer(data.length, data[0].length, rate)
-        data.forEach((c, i) => buffer.copyToChannel(c, i))
-        stretched = { key, buffer }
-      }
-      src.buffer = stretched.buffer
-      src.start()
+  const mixing = !!song.estimated
+  if (mixing) {
+    for (const name of layers) {
+      const gain = gains[name] = ctx.createGain()
+      gain.gain.value = level(name).value / 100
+      gain.connect(bus)
     }
-  } else {
-    for (const t of !recording && $("mix").checked ? song.tracks.keys() : [track])
-      for (const e of clip(song.tracks[t], off, end))
-        for (const n of e.notes) tone(n, (e.start - off) / speed, (e.end - e.start) / speed, t, bus)
   }
-  stamp = ctx.currentTime
+  // Finish time stretching both buffers before starting either one.
+  if (recording && (mixing || $("playback").value !== "part")) {
+    for (const [name, source] of [["original", recording], ["isolated", song.sources?.[track]]]) {
+      if (!source || off >= source.duration) continue
+      const src = ctx.createBufferSource()
+      src.buffer = prepareBuffer(name, source, off, end, speed)
+      src.connect(gains[name] ?? bus)
+      liveSources.push(src)
+    }
+  }
+  stamp = ctx.currentTime + 0.015
+  for (const src of liveSources) src.start(stamp, speed === 1 ? off : 0, length / speed)
+  if (mixing || !liveSources.length) {
+    const tracks = !recording && $("mix").checked ? [...song.tracks.keys()] : [track]
+    const queue = tracks.flatMap(t => clip(song.tracks[t], off, end).map(e => ({ ...e, t })))
+      .sort((a, b) => a.start - b.start)
+    // Schedule a short lookahead even when muted so held notes can fade in
+    // mid-phrase without creating a whole song's oscillators at once.
+    let index = 0
+    function schedule() {
+      while (index < queue.length) {
+        const e = queue[index]
+        const at = stamp + (e.start - off) / speed
+        if (at > ctx.currentTime + 0.35) break
+        index++
+        const start = Math.max(at, ctx.currentTime)
+        const remaining = stamp + (e.end - off) / speed - start
+        if (remaining > 0)
+          for (const n of e.notes) tone(n, 0, remaining, e.t, gains.part ?? bus, start)
+      }
+      if (index < queue.length) noteTimer = setTimeout(schedule, 100)
+    }
+    schedule()
+  }
   function tick() {
-    const dt = (ctx.currentTime - stamp) * speed
+    const dt = Math.max(0, ctx.currentTime - stamp) * speed
     if ((continuous || segment) && off + dt >= current.end && dt < length)
       select(song.bars.findIndex(m => m.end > off + dt), true)
     if (dt >= length) {
@@ -695,7 +749,7 @@ function openSong(next, title, key, buffer = null, note = "") {
   store = progressStore(key)
   recording = buffer
   waveform = buffer && mono(buffer)
-  stretched = null
+  stretched.clear()
   duration = song.bars.at(-1).end
   total = song.bars.length
   track = Math.max(0, song.tracks.findIndex(t => t.length))
@@ -705,6 +759,8 @@ function openSong(next, title, key, buffer = null, note = "") {
   $("pairNote").hidden = !note
   $("playback").hidden = !buffer || !!song.free
   $("playback").value = "original"
+  $("custom").hidden = !song.estimated
+  solo("original")
   $("mixRow").hidden = !!buffer
   $("mix").checked = false
   if (song.free) {
@@ -738,10 +794,23 @@ function playbackOptions() {
   const isolated = !!song.sources?.[track]
   $("isolated").hidden = !isolated
   $("synth").hidden = !song.tracks[track].length
+  $("mixer").hidden = !song.estimated
+  level("isolated").parentElement.hidden = !isolated
+  level("part").parentElement.hidden = $("synth").hidden
   $("synth").textContent = song.estimated ? "Estimated notes" : "Practice part"
-  if ($("playback").selectedOptions[0]?.hidden) $("playback").value = isolated ? "isolated" : "original"
+  if (!song.estimated) {
+    if ($("playback").selectedOptions[0]?.hidden) $("playback").value = "original"
+    return
+  }
+  if (!isolated) level("isolated").value = 0
+  if ($("synth").hidden) level("part").value = 0
+  if (!layers.some(name => +level(name).value)) {
+    $("playback").value = isolated ? "isolated" : "original"
+    solo($("playback").value)
+  } else updateMix()
 }
 $("lines").onchange = () => {
+  pause()
   track = Number($("lines").value)
   playbackOptions()
   select(bar)
@@ -849,7 +918,8 @@ window.addEventListener("pagehide", () => {
   stopInput()
 })
 $("playback").onchange = () => {
-  if (playing) play()
+  if (song.estimated) solo($("playback").value)
+  else if (playing) play()
 }
 function showPlayer() {
   $("upload").hidden = $("backToSong").hidden = true

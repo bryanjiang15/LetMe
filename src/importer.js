@@ -1,4 +1,5 @@
-import { analyze } from "./local.js"
+import { saveSong, listSongs, loadSong, deleteSong } from "./library.js"
+import { analyze, restoreSong } from "./local.js"
 import { classifyFiles, download } from "./imports.js"
 import { freePlay, midiSong } from "./songs.js"
 import { fingerprint } from "./storage.js"
@@ -24,6 +25,65 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
   const local = document.documentElement.hasAttribute("data-local")
   $("manual").open = !local
   let pending = null, currentAudio = null, request
+
+  const estimates = "Ungraded estimates · Check against the isolated audio. Chord voicings are approximate."
+  async function reopen(id) {
+    cancel()
+    request = new AbortController()
+    const { signal } = request
+    const message = $("message")
+    message.classList.remove("error")
+    message.textContent = "Opening saved song…"
+    try {
+      const { file, analysis } = await loadSong(id)
+      if (signal.aborted) return
+      const buffer = await decode(file)
+      if (signal.aborted) return
+      start(restoreSong(analysis, buffer.duration), title(file), null,
+        { file, name: file.name, buffer }, "Saved in this browser · " + estimates)
+    } catch {
+      if (signal.aborted) return
+      message.classList.add("error")
+      message.textContent = "Couldn’t reopen this song. Try importing the original recording again."
+      refreshLibrary()
+    }
+  }
+
+  let revision = 0
+  async function refreshLibrary() {
+    if (!local) return
+    const version = ++revision
+    try {
+      const entries = await listSongs()
+      if (version !== revision) return
+      $("library").hidden = !entries.length
+      $("savedSongs").replaceChildren(...entries.sort((a, b) => b.saved - a.saved).map(entry => {
+        const row = document.createElement("div")
+        const open = document.createElement("button")
+        const remove = document.createElement("button")
+        const seconds = Math.floor(entry.duration)
+        open.textContent = entry.name + " · " + Math.floor(seconds / 60) + ":" +
+          String(seconds % 60).padStart(2, "0") + " · " + new Date(entry.saved).toLocaleString()
+        open.onclick = () => reopen(entry.id)
+        remove.textContent = "Delete"
+        remove.setAttribute("aria-label", "Delete " + entry.name)
+        remove.onclick = async () => {
+          if (!confirm("Delete " + entry.name + " and its analysis from this browser?")) return
+          try {
+            await deleteSong(entry.id)
+            refreshLibrary()
+          } catch {
+            $("message").textContent = "Couldn’t delete the saved song."
+          }
+        }
+        row.append(open, remove)
+        return row
+      }))
+    } catch {
+      $("message").textContent = "Saved songs unavailable. Check browser storage permissions."
+    }
+  }
+  refreshLibrary()
 
   function cancel() {
     request?.abort()
@@ -70,6 +130,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
     cancel()
     setAudio(audio)
     hidePlayer()
+    refreshLibrary()
     $("browse").focus()
   }
   $("import").onclick = () => open(null)
@@ -97,11 +158,23 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
     message.classList.remove("error")
     message.textContent = "Reading audio locally…"
     try {
-      const score = await analyze(audio.file, audio.buffer.duration, signal, status => {
+      const analysis = await analyze(audio.file, signal, status => {
         if (!signal.aborted) message.textContent = status
       })
-      if (!signal.aborted) start(score, title(audio), null, audio,
-        "Ungraded estimates · Check against the isolated audio. Chord voicings are approximate.")
+      if (signal.aborted) return
+      const score = restoreSong(analysis, audio.buffer.duration)
+      let status = "Session only"
+      if ($("saveLocal").checked) {
+        message.textContent = "Saving in this browser…"
+        try {
+          await saveSong(audio.file, analysis, audio.buffer.duration)
+          status = "Saved in this browser"
+          refreshLibrary()
+        } catch {
+          status = "Not saved. Check free space and browser storage permissions before refreshing."
+        }
+      }
+      if (!signal.aborted) start(score, title(audio), null, audio, status + " · " + estimates)
     } catch (error) {
       if (signal.aborted) return
       $("analyze").disabled = false

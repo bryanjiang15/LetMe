@@ -35,6 +35,10 @@
         <p class="staticOnly">Open a MIDI file for note-by-note practice. Have an MP3 or WAV? Play along or convert it with the steps below.</p>
         <p class="localOnly">Drop an MP3 or WAV to separate parts and estimate notes on your computer. Open MIDI for scored practice.</p>
       </div>
+      <section id="library" hidden aria-label="Saved songs">
+        <h2>Saved songs</h2>
+        <div id="savedSongs"></div>
+      </section>
       <div class="importGrid">
         <section id="drop" aria-label="Import music">
           <div id="pending" hidden>
@@ -52,6 +56,7 @@
             <span id="formats">MIDI, MP3, WAV or a recording with its MIDI</span>
             <span id="choose">Choose files</span>
           </button>
+          <label class="localOnly" id="autoSave"><input type="checkbox" id="saveLocal" checked /> Save processed songs in this browser</label>
           <input hidden multiple type="file" id="file" accept=".mp3,.wav,.mid,.midi" />
           <details id="byLink">
             <summary>Open a direct file link</summary>
@@ -67,7 +72,7 @@
           <h2 id="guideTitle"><span class="staticOnly">Need a MIDI file?</span><span class="localOnly">Practice from one recording</span></h2>
           <ol class="localOnly">
             <li><strong>Separate the parts</strong><p>LetMe isolates bass, vocals and backing audio. Processing may take several minutes.</p></li>
-            <li><strong>Listen and compare</strong><p>Pick a part and switch between the original, isolated audio and estimated notes. Tap any chord to hear that section.</p></li>
+            <li><strong>Listen and compare</strong><p>Pick a part and mix the original, isolated audio and estimated notes. Tap any chord to hear that section.</p></li>
             <li><strong>Play by ear</strong><p>Hide or reveal the suggestions. Weak parts stay listen-only. Estimates never mark your playing wrong.</p></li>
           </ol>
           <details id="manual" open><summary class="localOnly">Optional MIDI websites</summary>
@@ -105,6 +110,7 @@
                 <option value="original">Original</option>
                 <option id="isolated" value="isolated" hidden>Isolated audio</option>
                 <option value="part" id="synth">Practice part</option>
+                <option value="custom" id="custom" disabled hidden>Custom mix</option>
               </select>
               <b></b><span id="bpm"></span><b></b><span id="signature"></span>
             </div>
@@ -133,6 +139,11 @@
             </select></label
           >
         </div>
+      </section>
+      <section id="mixer" aria-label="Playback mix" hidden>
+        <label>Original <input id="originalLevel" type="range" value="100" /><output for="originalLevel">100%</output></label>
+        <label>Isolated audio <input id="isolatedLevel" type="range" value="0" /><output for="isolatedLevel">0%</output></label>
+        <label>Estimated notes <input id="partLevel" type="range" value="0" /><output for="partLevel">0%</output></label>
       </section>
       <section class="timeline" aria-label="Select a bar">
         <canvas id="wave"></canvas>
