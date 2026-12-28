@@ -9,10 +9,16 @@ Install Node.js 22+ and Python 3.12 with pip and venv. In the project directory 
 The first run needs internet access to install the MIDI reader, build tools and Python packages in a project environment, and to cache three models (about 410 MiB total). If you already have HDemucs, the two additional checkpoints use about 90 MiB. Allow a few GB of free disk space. Set the PYTHON environment variable to the Python executable before the first start if needed. Tested on Linux x86-64 with CPU inference and Python 3.12.
 
 1. Choose or drop one recording. Analysis starts automatically. It can take several minutes on a CPU. Use **Play along without scoring** to skip processing, or remove the recording to cancel.
-2. Choose **Chords**, **Melody** or **Bass**. Switch **Original** to **Isolated audio** to hear the selected part. Chord playback uses the accompaniment and bass. **Estimated notes** plays the suggested pitches on their own.
+2. Choose **Chords**, **Melody** or **Bass**. Adjust **Original**, **Isolated audio** and **Estimated notes** while playing. For example, turn the original down to 0%, set isolated audio to 40% and raise the estimated notes to compare them with the selected part. Use the source menu to solo any available layer. Chord isolation includes accompaniment and bass.
 3. Tap a chord to hear its exact time range with the selected playback source. The strip follows the recording, so longer sections take more space. Use **Fit song** for the entire progression and **Zoom in** for detail. Stripes flag uncertain estimates. **No chord** marks silence or a section where the model found no clear harmony.
 4. Loop a bar, slow it down or switch off looping for continuous playback. Use **Hide notes** to practice by ear and **Show notes** to compare.
 5. Use **Add MIDI** if you have a matching score and want graded practice.
+
+### Saved songs
+
+Local analysis automatically saves the recording, separated audio, note estimates, beat grid and chords in this browser. Wait for **Saved in this browser** before refreshing. Choose **Open song** or reload the page and select a track under **Saved songs** to skip analysis. Processing identical audio again updates its entry. **Delete** removes the browser copy and leaves your original file untouched.
+
+Use the same browser profile and address each time. Switching between localhost and 127.0.0.1 opens separate libraries. Clearing site data, private browsing or storage pressure can remove songs. Keep your originals. Uncheck **Save processed songs in this browser** before importing for a session-only analysis. If storage is unavailable or full, you can still play the result in the current tab.
 
 **Accuracy limits.** The melody estimate follows one pitch in the vocal stem. Instrumental leads, overlapping voices, quick repetitions and pitch slides can be missed. Weak parts may be listen-only or absent. The chord model can suggest sevenths and suspended chords, but the displayed voicings are approximations. Short changes and changes of extension over the same root can merge. The beat tracker can place a bar one beat off or follow half the tempo. When timing is unclear the player groups four pulses or falls back to eight-second sections. The chord timeline remains independent of this grid. See [measured results and reproduction steps](benchmark/LOCAL.md).
 
@@ -38,7 +44,7 @@ Only the MIDI defines the notes and bars. Transcription errors affect scoring. U
 
 ### Files, links and privacy
 
-LetMe never reads your Downloads folder. You select the file on the external site and bring the MIDI back. Closing or reloading the tab clears the selected files. Progress is stored locally for the same MIDI when browser storage and file hashing are available.
+LetMe never reads your Downloads folder. You select the file on the external site and bring the MIDI back. Closing or reloading clears unsaved file selections, including manually paired MIDI files. Progress is stored locally for the same MIDI when browser storage and file hashing are available.
 
 Direct links fetch a file in your browser without credentials. The host must permit cross-origin access. Link imports are limited to 8 MiB for MIDI and 128 MiB for audio. For a blocked link, a login page, or a share page, download the file first. Streaming links such as Spotify or YouTube pages are unsupported.
 
