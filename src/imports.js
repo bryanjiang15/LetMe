@@ -55,3 +55,22 @@ export async function download(input, signal) {
   try { filename = decodeURIComponent(name) } catch { /* Retain the URL spelling. */ }
   return new File(chunks, filename)
 }
+
+// During dragover, browsers can hide the FileList until the drop is accepted.
+export function isFileDrag(transfer) {
+  return !!transfer && (
+    !!transfer.files?.length ||
+    Array.from(transfer.items ?? []).some(item => item.kind === "file") ||
+    Array.from(transfer.types ?? []).some(type => type.toLowerCase() === "files")
+  )
+}
+
+// Read synchronously while the drag data store is accessible. Prefer the
+// complete FileList so a paired recording and MIDI are never imported twice.
+export function droppedFiles(transfer) {
+  if (transfer.files?.length) return Array.from(transfer.files)
+  return Array.from(transfer.items ?? [])
+    .filter(item => item.kind === "file")
+    .map(item => item.getAsFile?.())
+    .filter(Boolean)
+}

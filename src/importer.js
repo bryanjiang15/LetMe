@@ -1,6 +1,6 @@
 import { saveSong, listSongs, loadSong, deleteSong } from "./library.js"
 import { analyze, restoreSong } from "./local.js"
-import { classifyFiles, download } from "./imports.js"
+import { classifyFiles, download, droppedFiles, isFileDrag } from "./imports.js"
 import { freePlay, midiSong } from "./songs.js"
 import { fingerprint, clearProgress } from "./storage.js"
 
@@ -252,18 +252,26 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
     event.preventDefault()
     acceptFiles(event.clipboardData.files)
   })
-  document.addEventListener("dragover", event => {
-    if (!event.dataTransfer.types.includes("Files")) return
+  function allowDrop(event) {
+    if (!isFileDrag(event.dataTransfer)) return
     event.preventDefault()
+    event.dataTransfer.dropEffect = "copy"
     if (!$("upload").hidden) $("browse").classList.add("dragging")
-  })
+  }
+  document.addEventListener("dragenter", allowDrop, true)
+  document.addEventListener("dragover", allowDrop, true)
   document.addEventListener("dragleave", event => {
     if (!event.relatedTarget) $("browse").classList.remove("dragging")
   })
   document.addEventListener("drop", event => {
-    if (!event.dataTransfer.types.includes("Files")) return
-    event.preventDefault()
     $("browse").classList.remove("dragging")
-    acceptFiles(event.dataTransfer.files)
-  })
+    if (!isFileDrag(event.dataTransfer)) return
+    event.preventDefault()
+    const files = droppedFiles(event.dataTransfer)
+    if (files.length) return acceptFiles(files)
+    if ($("prefs").open) return
+    if ($("upload").hidden) open(null)
+    $("message").classList.add("error")
+    $("message").textContent = "Couldn’t read that drop. Choose a local MP3, WAV or MIDI file instead."
+  }, true)
 }

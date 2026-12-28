@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { classifyFiles, download, fileLink } from "../src/imports.js"
+import { classifyFiles, download, fileLink, droppedFiles, isFileDrag } from "../src/imports.js"
 
 const midi = { name: "from the transcriber.MIDI", size: 10 }
 const audio = { name: "session.Wav", size: 25 }
@@ -55,4 +55,20 @@ test("blocked links, error pages and oversized downloads do not reach the player
   await assert.rejects(download(url), /drop it here/)
   mock.mock.mockImplementation(async () => new Response(new Uint8Array(8 * 1024 * 1024 + 1)))
   await assert.rejects(download(url), /exceeds/)
+})
+
+test("file drags can be accepted before files become readable", () => {
+  assert.equal(isFileDrag({ types: ["Files"], files: [] }), true)
+  assert.equal(isFileDrag({ types: { 0: "files", length: 1 } }), true)
+  assert.equal(isFileDrag({ items: [{ kind: "file" }] }), true)
+  assert.equal(isFileDrag({ files: [audio] }), true)
+  assert.equal(isFileDrag({ types: ["text/uri-list"], items: [{ kind: "string" }] }), false)
+  assert.equal(isFileDrag(null), false)
+})
+
+test("drops read files once, including item-only pairs and unreadable items", () => {
+  const items = [audio, midi].map(file => ({ kind: "file", getAsFile: () => file }))
+  assert.deepEqual(droppedFiles({ files: [audio, midi], items }), [audio, midi])
+  assert.deepEqual(droppedFiles({ files: [], items }), [audio, midi])
+  assert.deepEqual(droppedFiles({ items: [{ kind: "file", getAsFile: () => null }] }), [])
 })
