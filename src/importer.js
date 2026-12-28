@@ -1,3 +1,4 @@
+import { lessonPrompt, readLesson, lessonAnalysis } from "./lesson.js"
 import { saveSong, listSongs, loadSong, deleteSong } from "./library.js"
 import { analyze, restoreSong } from "./local.js"
 import { classifyFiles, download, droppedFiles, isFileDrag } from "./imports.js"
@@ -23,10 +24,29 @@ async function readScore(file) {
 
 export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
   const local = document.documentElement.hasAttribute("data-local")
-  $("manual").open = !local
   let pending = null, currentAudio = null, request
 
+  $("copyPrompt").onclick = async () => {
+    const fallback = $("promptText")
+    try {
+      await navigator.clipboard.writeText(lessonPrompt)
+      fallback.hidden = true
+      $("copyStatus").textContent = "Copied. Paste into ChatGPT and attach your recording."
+    } catch {
+      fallback.value = lessonPrompt
+      fallback.hidden = false
+      fallback.focus()
+      fallback.select()
+      $("copyStatus").textContent = "Copy the selected prompt with Ctrl+C or ⌘C."
+    }
+  }
+
+  const blindNote = "Blind practice · Match by ear. Hint gives one note. Show answers reveals the chart. Estimates may be inaccurate."
   const estimates = "Practice uses estimates. Check them against the isolated audio."
+  function startAnalysis(score, audio, key, status) {
+    start(score, title(audio), key, audio, status + " · " + (score.blind ? blindNote : estimates))
+  }
+
   async function reopen(id) {
     cancel()
     request = new AbortController()
@@ -39,8 +59,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
       if (signal.aborted) return
       const buffer = await decode(file)
       if (signal.aborted) return
-      start(restoreSong(analysis, buffer.duration), title(file), "estimate-" + id,
-        { file, name: file.name, buffer }, "Saved in this browser · " + estimates)
+      startAnalysis(restoreSong(analysis, buffer.duration), { file, name: file.name, buffer }, "estimate-" + id, "Saved in this browser")
     } catch {
       if (signal.aborted) return
       message.classList.add("error")
@@ -51,7 +70,6 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
 
   let revision = 0
   async function refreshLibrary() {
-    if (!local) return
     const version = ++revision
     try {
       const entries = await listSongs()
@@ -62,7 +80,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
         const open = document.createElement("button")
         const remove = document.createElement("button")
         const seconds = Math.floor(entry.duration)
-        open.textContent = entry.name + " · " + Math.floor(seconds / 60) + ":" +
+        open.textContent = (entry.blind ? "Blind practice · " : "") + entry.name + " · " + Math.floor(seconds / 60) + ":" +
           String(seconds % 60).padStart(2, "0") + " · " + new Date(entry.saved).toLocaleString()
         open.onclick = () => reopen(entry.id)
         remove.textContent = "Delete"
@@ -112,14 +130,15 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
       save.download = audio.name
     }
     $("analyze").disabled = false
+    if (audio && !local) $("manual").open = true
     pending = audio
     $("pending").hidden = !audio
     $("audioName").textContent = audio?.name ?? ""
     $("sourceFile").textContent = audio?.name ?? "your recording"
     $("dropTitle").textContent = audio ? "Drop the matching MIDI here" : "Drop your files here"
     $("choose").textContent = audio ? "Choose MIDI" : "Choose files"
-    $("formats").textContent = audio ? "Use the same recording and start time." : "MIDI, MP3, WAV or a recording with its MIDI"
-    $("file").accept = audio ? ".mid,.midi" : ".mp3,.wav,.mid,.midi"
+    $("formats").textContent = audio ? "Use the same recording and start time." : "MP3, WAV, MIDI, audio + MIDI or a .letme lesson"
+    $("file").accept = audio ? ".mid,.midi" : ".mp3,.wav,.mid,.midi,.letme"
   }
   function start(score, name, key, audio, note = "") {
     cancel()
@@ -149,6 +168,23 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
   }
   $("listen").onclick = () => start(freePlay(pending.buffer.duration), title(pending), null, pending)
 
+  async function finishAnalysis(analysis, audio, signal) {
+    const score = restoreSong(analysis, audio.buffer.duration)
+    let key = null
+    let status = "Session only"
+    if ($("saveLocal").checked) {
+      $("message").textContent = "Saving in this browser…"
+      try {
+        key = "estimate-" + await saveSong(audio.file, analysis, audio.buffer.duration)
+        status = "Saved in this browser"
+        refreshLibrary()
+      } catch {
+        status = "Not saved. Check free space and browser storage permissions before refreshing."
+      }
+    }
+    if (!signal.aborted) startAnalysis(score, audio, key, status)
+  }
+
   $("analyze").onclick = async () => {
     request?.abort()
     request = new AbortController()
@@ -163,20 +199,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
         if (!signal.aborted) message.textContent = status
       })
       if (signal.aborted) return
-      const score = restoreSong(analysis, audio.buffer.duration)
-      let key = null
-      let status = "Session only"
-      if ($("saveLocal").checked) {
-        message.textContent = "Saving in this browser…"
-        try {
-          key = "estimate-" + await saveSong(audio.file, analysis, audio.buffer.duration)
-          status = "Saved in this browser"
-          refreshLibrary()
-        } catch {
-          status = "Not saved. Check free space and browser storage permissions before refreshing."
-        }
-      }
-      if (!signal.aborted) start(score, title(audio), key, audio, status + " · " + estimates)
+      await finishAnalysis(analysis, audio, signal)
     } catch (error) {
       if (signal.aborted) return
       $("analyze").disabled = false
@@ -196,7 +219,17 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
     try {
       if (link) files = [await download(link, signal)]
       if (signal.aborted) return
-      const { audio, midi } = classifyFiles(files)
+      const { audio, midi, lesson } = classifyFiles(files)
+      if (lesson) {
+        message.textContent = "Opening blind practice…"
+        const { chart, audio: file } = await readLesson(lesson)
+        if (signal.aborted) return
+        const buffer = await decode(file)
+        if (signal.aborted) return
+        const analysis = lessonAnalysis(chart, buffer.duration)
+        await finishAnalysis(analysis, { name: file.name, file, buffer }, signal)
+        return
+      }
       if (audio) {
         message.textContent = "Reading recording…"
         const buffer = await decode(audio)
@@ -272,6 +305,6 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
     if ($("prefs").open) return
     if ($("upload").hidden) open(null)
     $("message").classList.add("error")
-    $("message").textContent = "Couldn’t read that drop. Choose a local MP3, WAV or MIDI file instead."
+    $("message").textContent = "Couldn’t read that drop. Choose a local MP3, WAV, MIDI or .letme file instead."
   }, true)
 }

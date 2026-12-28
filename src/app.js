@@ -157,6 +157,15 @@ function toast(msg, delay = 1800) {
 let reveal = false, updateChart
 $("reveal").onclick = () => {
   reveal = !reveal
+  if (song.blind) {
+    pause()
+    if (!reveal) {
+      $("playback").value = "original"
+      solo("original")
+    }
+    setupChart()
+    playbackOptions()
+  }
   select(bar)
 }
 function draw(fresh) {
@@ -259,7 +268,7 @@ function draw(fresh) {
     roll.append(symbol)
   }
   events.forEach(([start, len, notes, , label], i) => {
-    if (label && known[i].length === notes.length) {
+    if (label && (!song.blind || reveal) && known[i].length === notes.length) {
       const el = document.createElement("span")
       el.className = "symbol"
       el.style.top = (start + len / 2) * scale + "%"
@@ -269,7 +278,9 @@ function draw(fresh) {
   })
   if (song.estimated) {
     $("hint").hidden = $("retry").hidden = !events.length
-    $("reveal").textContent = reveal ? "Hide notes" : "Show notes"
+    $("reveal").textContent = song.blind
+      ? (reveal ? "Hide answers" : "Show answers")
+      : (reveal ? "Hide notes" : "Show notes")
     $("reveal").disabled = !song.tracks[track].length && !song.harmony?.length
     if (!events.length) {
       $("feedback").classList.remove("done")
@@ -677,7 +688,7 @@ function play(beat = null, segment = null) {
   }
   stamp = ctx.currentTime + 0.015
   for (const src of liveSources) src.start(stamp, speed === 1 ? off : 0, length / speed)
-  if (mixing || !liveSources.length) {
+  if ((!song.blind || reveal) && (mixing || !liveSources.length)) {
     const tracks = !recording && $("mix").checked ? [...song.tracks.keys()] : [track]
     const queue = tracks.flatMap(t => clip(song.tracks[t], off, end).map(e => ({ ...e, t })))
       .sort((a, b) => a.start - b.start)
@@ -770,7 +781,6 @@ function openSong(next, title, key, buffer = null, note = "") {
   $("kind").hidden = !!buffer
   $("pairNote").textContent = note
   $("pairNote").hidden = !note
-  $("playback").hidden = !buffer || !!song.free
   $("playback").value = "original"
   $("custom").hidden = !song.estimated
   solo("original")
@@ -783,12 +793,9 @@ function openSong(next, title, key, buffer = null, note = "") {
   $("bpm").previousElementSibling.hidden = !!song.free
   $("lines").hidden = !song.names
   $("lines").replaceChildren(...(song.names ?? []).map((name, i) => new Option(name, i)))
-  reveal = !!song.harmony?.length
+  reveal = !song.blind && !!song.harmony?.length
   $("lines").value = String(track)
-  updateChart = chartView($("chart"), song.harmony ?? [], duration, event => {
-    select(song.bars.findIndex(m => m.end > event.start))
-    play(null, event)
-  })
+  setupChart()
   $("reveal").hidden = !song.estimated
   $("hint").hidden = $("retry").hidden = !!(song.free || song.estimated)
   playbackOptions()
@@ -803,11 +810,20 @@ function openSong(next, title, key, buffer = null, note = "") {
   const initial = Math.max(0, song.bars.findIndex(m => m.end > first))
   select(song.estimated && !initial && song.bars[0].pickup && total > 1 ? 1 : initial)
 }
+function setupChart() {
+  $("chart").querySelector("output").textContent = ""
+  updateChart = chartView($("chart"), song.blind && !reveal ? [] : song.harmony ?? [], duration, event => {
+    select(song.bars.findIndex(m => m.end > event.start))
+    play(null, event)
+  })
+}
 function playbackOptions() {
   const isolated = !!song.sources?.[track]
   $("isolated").hidden = !isolated
   $("synth").hidden = !song.tracks[track].length
-  $("mixer").hidden = !song.estimated
+  const blind = song.blind && !reveal
+  $("playback").hidden = !recording || !!song.free || blind
+  $("mixer").hidden = !song.estimated || blind
   level("isolated").parentElement.hidden = !isolated
   level("part").parentElement.hidden = $("synth").hidden
   $("synth").textContent = song.estimated ? "Estimated notes" : "Practice part"

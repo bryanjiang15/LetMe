@@ -32,7 +32,7 @@
     <main id="upload" class="wrap" aria-labelledby="songPicker">
       <div class="intro">
         <h1 id="songPicker">Learn your song by ear<span>.</span></h1>
-        <p class="staticOnly">Open a MIDI file for note-by-note practice. Have an MP3 or WAV? Play along or convert it with the steps below.</p>
+        <p class="staticOnly">Drop a .letme lesson for blind chord practice, open MIDI for scoring or play along with an MP3 or WAV.</p>
         <p class="localOnly">Drop an MP3 or WAV to separate parts and estimate notes on your computer. Open MIDI for scored practice.</p>
       </div>
       <section id="library" hidden aria-label="Saved songs">
@@ -53,11 +53,11 @@
           <button id="browse">
             <span id="fileIcon" data-i="upload"></span>
             <strong id="dropTitle">Drop your files here</strong>
-            <span id="formats">MIDI, MP3, WAV or a recording with its MIDI</span>
+            <span id="formats">MP3, WAV, MIDI, audio + MIDI or a .letme lesson</span>
             <span id="choose">Choose files</span>
           </button>
-          <label class="localOnly" id="autoSave"><input type="checkbox" id="saveLocal" checked /> Save processed songs in this browser</label>
-          <input hidden multiple type="file" id="file" accept=".mp3,.wav,.mid,.midi" />
+          <label id="autoSave"><input type="checkbox" id="saveLocal" checked /> Save lessons<span class="localOnly"> and analyzed songs</span> in this browser</label>
+          <input hidden multiple type="file" id="file" accept=".mp3,.wav,.mid,.midi,.letme" />
           <details id="byLink">
             <summary>Open a direct file link</summary>
             <form id="linkForm">
@@ -69,13 +69,23 @@
           <p id="message" role="status"></p>
         </section>
         <section id="guide" aria-labelledby="guideTitle">
-          <h2 id="guideTitle"><span class="staticOnly">Need a MIDI file?</span><span class="localOnly">Practice from one recording</span></h2>
+          <h2 id="guideTitle"><span class="staticOnly">Practice options</span><span class="localOnly">Practice from one recording</span></h2>
           <ol class="localOnly">
             <li><strong>Separate the parts</strong><p>LetMe isolates bass, vocals and backing audio. Processing may take several minutes.</p></li>
             <li><strong>Listen and compare</strong><p>Pick a part and mix the original, isolated audio and estimated notes. Tap any chord to hear that section.</p></li>
             <li><strong>Play by ear</strong><p>Match notes on the piano or use Hint. A different note keeps your progress. Parts without estimates stay listen-only.</p></li>
           </ol>
-          <details id="manual" open><summary class="localOnly">Optional MIDI websites</summary>
+          <div id="blindGuide">
+            <strong>Blind chord practice with ChatGPT</strong>
+            <p>Copy the prompt and send it with your MP3 or WAV in a chat that can analyze files. Drop the returned <b>.letme</b> file here. It includes the audio and starts with answers hidden.</p>
+            <div class="cluster">
+              <button class="box" id="copyPrompt">Copy prompt</button>
+              <a id="chatLink" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
+            </div>
+            <p id="copyStatus" role="status"></p>
+            <textarea id="promptText" readonly hidden aria-label="LetMe prompt" rows="5"></textarea>
+          </div>
+          <details id="manual"><summary>Optional MIDI websites</summary>
           <ol>
             <li><strong>Choose a transcriber</strong>
               <a id="muscriptor" href="https://muscriptor.kyutai.org/" target="_blank" rel="noopener noreferrer">MuScriptor <span>Full song</span></a>
@@ -96,7 +106,7 @@
           </details>
         </section>
       </div>
-      <p class="privacy">LetMe processes files on your device. Opening a transcriber sends no audio. You choose what to share on that site.</p>
+      <p class="privacy">LetMe opens files on your device. Only upload music to ChatGPT if you want to share it there. Keep .letme files private.</p>
     </main>
     <main id="player" class="wrap" hidden>
       <section class="song row" aria-label="Song">

@@ -2,6 +2,16 @@
 
 Drop one **MP3 or WAV** into the local player. LetMe separates bass, vocals and accompaniment, then suggests notes and chord changes for ear training. No external transcription site, MIDI download or input folder is needed. A MIDI file still enables scored practice.
 
+## Blind chord practice with ChatGPT
+
+1. Select **Copy prompt** on the opening screen. Open a ChatGPT chat that can analyze audio and create files. Paste the prompt and attach your MP3 or WAV. LetMe sends nothing automatically.
+2. Download the returned **.letme** file and drop it into LetMe by itself. It contains your original recording and a timed practice chart. No additional transcription service, model download or MIDI is needed for lesson playback. This also works in the standalone player.
+3. Play by ear. Only notes you found appear on the roll. **Hint** gives one note. **Show answers** opens the chord strip, voicings and synth controls. **Hide answers** returns to original audio. Each new session starts with answers hidden, including when reopening a saved lesson.
+
+The transcription and playable voicings are estimates. Lessons use a four-pulse practice grid or eight-second sections when tempo is unknown. Each target uses one key per pitch class. With **Accept any octave** on, matching the chord tones is enough even for inversions.
+
+Keep a lesson private like its source recording. Compression helps prevent accidental spoilers. Anyone with the file or access to your browser data can inspect it. Only send recordings you want to share with ChatGPT. Saved lessons are separate from ordinary local analyses of the same recording. Reimporting a lesson with identical audio replaces its saved lesson. Uncheck the save option for session-only use.
+
 ## Start locally
 
 Install Node.js 22+ and Python 3.12 with pip and venv. In the project directory run `npm start`. Open [LetMe on this computer](http://127.0.0.1:3000) when the terminal says it is ready. Keep that terminal open until you finish. Press Ctrl+C to stop.

@@ -1078,3 +1078,17 @@ html:not([data-local]) .localOnly, html[data-local] .staticOnly { display: none 
 #mixer label { display: flex; align-items: center; gap: 8px; flex: 1 1 245px; font-size: 14px }
 #mixer input { min-width: 40px; width: 0; flex: 1; cursor: pointer }
 #mixer output { width: 4ch; text-align: right; font-variant-numeric: tabular-nums }
+
+#blindGuide {
+  background: #eff7f3;
+  border: 1px solid #d3e8db;
+  border-radius: 14px;
+  padding: 16px;
+  margin-top: 18px;
+}
+#blindGuide .cluster { flex-wrap: wrap; margin-top: 12px; gap: 10px }
+#blindGuide #chatLink { margin: 0; padding: 8px; background: transparent; border: none; color: #205948 }
+#copyPrompt { background: #205948; color: white }
+#copyPrompt:hover { background: #163d33 }
+#promptText { width: 100%; margin-top: 8px; resize: vertical }
+#copyStatus:empty { display: none }

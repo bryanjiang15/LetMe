@@ -7,7 +7,7 @@ __pycache__/
 *.mp3
 /assets/transcription/
 
-*.letme/
+*.letme
 *.letme.json
 
 /dist/
