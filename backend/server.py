@@ -12,6 +12,8 @@ from urllib.parse import urlsplit
 import numpy as np
 import soundfile as sf
 from engine import analyze, decode, load_model
+from harmony import load_chords
+from rhythm import load_beats
 from scipy import signal
 
 HOSTS = {"127.0.0.1:3000", "localhost:3000"}
@@ -107,5 +109,9 @@ if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 3000), Handler) as server:
         print("Loading the local separator (320 MiB on first run)…")
         server.model = load_model()
+        print("Loading BTC chord recognition (12 MiB on first run)…")
+        load_chords()
+        print("Loading Beat This! (78 MiB on first run)…")
+        load_beats()
         print("LetMe is ready at http://127.0.0.1:3000")
         server.serve_forever()

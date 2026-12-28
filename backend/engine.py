@@ -1,14 +1,15 @@
 """Local audio analysis. The input contains audio samples only, never reference labels."""
 
-import hashlib
 import io
 import itertools
-from pathlib import Path
 
 import numpy as np
 import soundfile as sf
 import torch
 import torchaudio
+from harmony import chords, no_chord
+from models import checkpoint
+from rhythm import track
 from scipy import ndimage, signal
 
 RATE = 44100
@@ -17,17 +18,7 @@ DIGEST = "a004b2790d73ffeaa535db458a1a79b539dfdbafbccc31f275d07e632ebd7816"
 
 
 def load_model():
-    torch.set_num_threads(min(4, torch.get_num_threads()))
-    path = Path(torch.hub.get_dir()) / "checkpoints" / MODEL
-    if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        torch.hub.download_url_to_file(
-            "https://download.pytorch.org/torchaudio/models/" + MODEL,
-            str(path),
-            hash_prefix=DIGEST,
-        )
-    if hashlib.sha256(path.read_bytes()).hexdigest() != DIGEST:
-        raise RuntimeError(f"Invalid model. Remove {path} and restart.")
+    path = checkpoint("https://download.pytorch.org/torchaudio/models/" + MODEL, DIGEST)
     model = torchaudio.models.hdemucs_high(sources=["drums", "bass", "other", "vocals"])
     model.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
     return model.eval()
@@ -82,37 +73,35 @@ def separate(model, audio, check=lambda msg: None):
     return output
 
 
-def spectrum(x, low, high, hop, seconds):
-    """Aggregate interpolated spectral peaks in equal-tempered semitone bins."""
-    fs = RATE // 5
-    y = signal.resample_poly(x, 1, 5)
-    size = round(fs * seconds)
-    frames = np.lib.stride_tricks.sliding_window_view(np.pad(y, size // 2), size)[::hop]
-    window = np.hanning(size).astype("f")
-    out = np.zeros((len(frames), high - low + 1))
-    for start in range(0, len(frames), 256):
-        part = frames[start : start + 256]
-        amp = np.abs(np.fft.rfft(part * window, 4096))[:, :950]
-        i, k = np.where(
-            (amp[:, 1:-1] > amp[:, :-2])
-            & (amp[:, 1:-1] >= amp[:, 2:])
-            & (amp[:, 1:-1] > 0.045 * amp.max(1, keepdims=True))
-        )
-        k += 1
-        a, b, c = amp[i, k - 1], amp[i, k], amp[i, k + 1]
-        freq = (k + 0.5 * (a - c) / (a - 2 * b + c)) * fs / 4096
-        note = np.rint(69 + 12 * np.log2(freq / 440)).astype(int)
-        take = (note >= low) & (note <= high)
-        np.add.at(out, (start + i[take], note[take] - low), b[take])
-    return out
-
-
 def runs(labels, step, minimum, end):
     bounds = np.r_[0, np.flatnonzero(np.diff(labels)) + 1, len(labels)]
     for i, j in itertools.pairwise(bounds):
         stop = min(j * step, end)
         if labels[i] >= 0 and stop - i * step >= minimum:
             yield round(i * step, 4), round(stop, 4), int(labels[i])
+
+
+def articulate(notes, y, fs, bass):
+    """Split a stable pitch only when a new attack follows a clear dip."""
+    hop = round(fs * 0.005)
+    width = round(fs * (0.035 if bass else 0.02))
+    power = ndimage.uniform_filter1d(y * y, width)[::hop]
+    env = np.sqrt(np.maximum(power, 0))
+    # Contrast adjacent windows to avoid splitting on sustained vibrato.
+    before = ndimage.minimum_filter1d(env, 8, origin=3)
+    after = ndimage.maximum_filter1d(env, 8, origin=-4)
+    floor = max(1e-5, np.percentile(env, 98) * (0.22 if bass else 0.07))
+    rises = (after - before) / np.maximum(after, floor)
+    attacks = signal.find_peaks(rises, height=0.78 if bass else 0.66, distance=22)[0]
+    attacks = attacks[after[attacks] > floor] * hop / fs
+    output = []
+    for a, b, pitch in notes:
+        for onset in attacks[(attacks > a + 0.095) & (attacks < b - 0.08)]:
+            end = round(float(onset), 4)
+            output.append({"start": a, "end": end, "notes": [pitch]})
+            a = end
+        output.append({"start": a, "end": b, "notes": [pitch]})
+    return output
 
 
 def line(x, bass=False):
@@ -151,58 +140,19 @@ def line(x, bass=False):
         period = lag + 0.5 * (l - r) / (l - 2 * c + r)
         labels[offset + i] = np.rint(69 + 12 * np.log2(fs / period / 440))
     labels = ndimage.median_filter(labels, size=5)
-    return [
-        {"start": a, "end": b, "notes": [n]}
-        for a, b, n in runs(labels, hop / fs, 0.095, len(x) / RATE)
-    ]
-
-
-NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
-TRIADS = [[r, (r + t) % 12, (r + 7) % 12] for t in (4, 3) for r in range(12)]
-
-
-def chords(x):
-    peaks = spectrum(x, 24, 95, 441, 0.22)
-    peaks[:, :12] *= 0.65
-    chroma = np.sqrt(peaks.reshape(-1, 6, 12).sum(1))
-    power = chroma.max(axis=1)
-    if power.max() < 0.03:
-        return []
-    chroma /= np.maximum(power[:, None], 0.01)
-    smooth = ndimage.gaussian_filter1d(chroma, 6, axis=0)
-    roles = smooth[:, TRIADS]
-    scores = roles @ [1.15, 1, 0.85] + 0.45 * roles.min(2)
-    # A short-lived alternative must collect enough evidence to change harmony.
-    best = scores[0].copy()
-    back = []
-    for frame in scores[1:]:
-        leader = best.argmax()
-        switch = best[leader] - 2.2
-        back.append(np.where(best >= switch, np.arange(24), leader))
-        best = frame + np.maximum(best, switch)
-    labels = np.empty(len(scores), dtype=int)
-    labels[-1] = best.argmax()
-    for j in range(len(back) - 1, -1, -1):
-        labels[j] = back[j][labels[j + 1]]
-    labels[(power < np.percentile(power, 98) * 0.08) | (scores.max(1) < 1.35)] = -1
-    labels = ndimage.median_filter(labels, size=5)
-    events = []
-    for a, b, i in runs(labels, 0.05, 0.28, len(x) / RATE):
-        region = scores[round(a * 20) : round(b * 20)]
-        margin = region[:, i] - np.max(np.delete(region, i, axis=1), axis=1)
-        if margin.mean() < 0.23:
-            continue
-        root = i % 12
-        notes = [48 + root, 48 + root + (3 if i >= 12 else 4), 55 + root]
-        events.append(
-            {
-                "start": a,
-                "end": b,
-                "notes": notes,
-                "label": NAMES[root] + ("m" if i >= 12 else ""),
-            }
-        )
-    return events
+    if bass:
+        # Repair brief octave jumps and pitch dropouts between the same bass
+        # pitch. Independent envelope attacks can still split repetitions.
+        edges = np.r_[0, np.flatnonzero(np.diff(labels)) + 1, len(labels)]
+        for a, b in itertools.pairwise(edges[1:-1]):
+            prev = labels[a - 1]
+            if prev < 0 or prev != labels[b]:
+                continue
+            if (labels[a] < 0 and b - a <= 5) or (
+                labels[a] == prev + 12 and b - a <= 9
+            ):
+                labels[a:b] = prev
+    return articulate(runs(labels, hop / fs, 0.095, len(x) / RATE), y, fs, bass)
 
 
 def pulse(x):
@@ -245,8 +195,8 @@ def pulse(x):
     }
 
 
-def interpret(audio, separated):
-    _drums, bass, other, voice = separated
+def interpret(audio, separated, report=lambda msg: None):
+    drums, bass, other, voice = separated
     mix = audio.mean(axis=0)
     level = max(1e-6, np.std(mix))
     result, stems = {}, {}
@@ -255,10 +205,19 @@ def interpret(audio, separated):
             stems[key] = x
         # A weak vocal estimate often contains accompaniment leakage.
         result[key] = line(x, key == "bass") if np.std(x) >= level * gate else []
-    result["chords"] = chords(mix) if np.std(other) >= 0.12 * level else []
+    # Avoid harmonizing a lone voice, isolated bass or percussion-only input.
+    # A quiet accompaniment alone is no reason to suppress the entire chart.
+    solo = sum(np.std(stem) > 0.06 * level for stem in (drums, bass, voice)) == 1
+    report("Mapping chord changes…")
+    isolated = solo and np.std(other) < 0.035 * level
+    if isolated:
+        result["chords"] = [no_chord(0, len(mix) / RATE)]
+    else:
+        result["chords"] = chords(mix)
     if np.std(other) >= 0.035 * level:
         stems["chords"] = other + bass
-    result["pulse"] = pulse(mix)
+    report("Tracking beats and downbeats…")
+    result["pulse"] = (None if isolated else track(mix)) or pulse(mix)
     return result, stems
 
 
@@ -267,4 +226,4 @@ def analyze(model, audio, report=lambda msg: None):
         raise ValueError("No audible signal. Try another recording.")
     separated = separate(model, audio, report)
     report("Finding bass, melody, chords and pulse…")
-    return interpret(audio, separated)
+    return interpret(audio, separated, report)

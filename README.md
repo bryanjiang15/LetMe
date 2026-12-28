@@ -6,16 +6,17 @@ Drop one **MP3 or WAV** into the local player. LetMe separates bass, vocals and 
 
 Install Node.js 22+ and Python 3.12 with pip and venv. In the project directory run `npm start`. Open [LetMe on this computer](http://127.0.0.1:3000) when the terminal says it is ready. Keep that terminal open until you finish. Press Ctrl+C to stop.
 
-The first run needs internet access to install the MIDI reader, build tools and Python packages in a project environment, and to cache the 320 MiB HDemucs model. Allow a few GB of free disk space. Set the PYTHON environment variable to the Python executable before the first start if needed. Tested on Linux x86-64 with CPU inference and Python 3.12.
+The first run needs internet access to install the MIDI reader, build tools and Python packages in a project environment, and to cache three models (about 410 MiB total). If you already have HDemucs, the two additional checkpoints use about 90 MiB. Allow a few GB of free disk space. Set the PYTHON environment variable to the Python executable before the first start if needed. Tested on Linux x86-64 with CPU inference and Python 3.12.
 
 1. Choose or drop one recording. Analysis starts automatically. It can take several minutes on a CPU. Use **Play along without scoring** to skip processing, or remove the recording to cancel.
 2. Choose **Chords**, **Melody** or **Bass**. Switch **Original** to **Isolated audio** to hear the selected part. Chord playback uses the accompaniment and bass. **Estimated notes** plays the suggested pitches on their own.
-3. Loop a section, slow it down, and play what you hear. Use **Show notes** to compare. On the chord track, click a timestamp to jump to the section containing that change.
-4. Use **Add MIDI** if you have a matching score and want graded practice.
+3. Tap a chord to hear its exact time range with the selected playback source. The strip follows the recording, so longer sections take more space. Use **Fit song** for the entire progression and **Zoom in** for detail. Stripes flag uncertain estimates. **No chord** marks silence or a section where the model found no clear harmony.
+4. Loop a bar, slow it down or switch off looping for continuous playback. Use **Hide notes** to practice by ear and **Show notes** to compare.
+5. Use **Add MIDI** if you have a matching score and want graded practice.
 
-**Accuracy limits.** The melody detector follows one pitch in the vocal stem. Instrumental leads, overlapping voices, quick repetitions and pitch slides can be missed. Chord suggestions reduce harmony to major or minor triads, with gaps where the estimate is ambiguous. Weak parts may be listen-only or absent. The grid groups an estimated pulse into fours and falls back to eight-second sections. It cannot reliably infer meter or tempo changes. See [measured results and reproduction steps](benchmark/LOCAL.md).
+**Accuracy limits.** The melody estimate follows one pitch in the vocal stem. Instrumental leads, overlapping voices, quick repetitions and pitch slides can be missed. Weak parts may be listen-only or absent. The chord model can suggest sevenths and suspended chords, but the displayed voicings are approximations. Short changes and changes of extension over the same root can merge. The beat tracker can place a bar one beat off or follow half the tempo. When timing is unclear the player groups four pulses or falls back to eight-second sections. The chord timeline remains independent of this grid. See [measured results and reproduction steps](benchmark/LOCAL.md).
 
-The server accepts mono or stereo MP3 and WAV, 8–96 kHz, 1 second to 10 minutes, up to 128 MiB. One analysis runs at a time. Audio passes from the browser to a server bound to 127.0.0.1 and is processed in memory. No recording is sent to an external analysis service. The first model download is checked against a pinned SHA-256 digest. Later local analyses can run offline.
+The server accepts mono or stereo MP3 and WAV, 8–96 kHz, 1 second to 10 minutes, up to 128 MiB. One analysis runs at a time. Audio passes from the browser to a server bound to 127.0.0.1 and is processed in memory. No recording is sent to an external analysis service. Each model is checked against a pinned SHA-256 digest before loading. Later local analyses can run offline.
 
 ## Other input options
 
@@ -54,6 +55,8 @@ Run `npm run start:static` for the browser-only player. To generate the standalo
 Run `npm test` for local tests. After setup, `npm run benchmark` checks development fixtures against public reference MIDI files, or pass `npm run benchmark -- /path/to/references` to run offline. See [recording checks](benchmark/RECORDINGS.md) for the limits of those measurements.
 
 ## Credits
+
+Local analysis uses [HDemucs](https://github.com/facebookresearch/demucs) via torchaudio for separation, the [BTC large-vocabulary checkpoint](https://github.com/jayg996/BTC-ISMIR19) by Park et al. for chord recognition and [Beat This!](https://github.com/CPJKU/beat_this) by Foscarin et al. for beats and downbeats. LetMe downloads the pretrained weights from their respective hosts on first use. The repository contains an inference implementation for BTC and does not bundle the model weights.
 
 The development-only benchmark fixtures are melody and bass reductions from [MulTTiPop](https://gclef-cmu.org/multtipop/) by Nathan Pruyne, Benjamin Stoler, William Chen, Chien-yu Huang, Shinji Watanabe and Chris Donahue. Their aligned scores adapt Colin Raffel’s [Lakh MIDI Dataset](https://colinraffel.com/projects/lmd/). Both datasets are distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The benchmark extracts two tracks, adds a 50 ms lead-in for preview alignment, and sets practice grids. No reference scores or recordings are bundled in the player.
 

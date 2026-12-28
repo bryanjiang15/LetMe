@@ -1,23 +1,41 @@
+import { timeline } from "./harmony.js"
 import { makeGrid, makeSong } from "./timeline.js"
 import { freePlay } from "./songs.js"
 
+export function practiceGrid(pulse, duration) {
+  if (!pulse) return freePlay(duration).bars
+  if (!pulse.downbeats?.length) return makeGrid(duration, pulse.bpm, pulse.offset)
+  const starts = [0, ...pulse.downbeats.filter(t => t > 0 && t < duration)]
+  return starts.map((start, index) => {
+    const end = starts[index + 1] ?? duration
+    const beats = [start, ...pulse.beats.filter(t => t > start && t < end)]
+    return { start, end, beats, bpm: pulse.bpm, tracked: true, pickup: start < pulse.offset }
+  })
+}
+
 export function localSong(result, stems, duration) {
-  // Four pulses per practice window is a convenience, not a meter prediction.
-  const pulse = result.pulse
-  const bars = pulse ? makeGrid(duration, pulse.bpm, pulse.offset) : freePlay(duration).bars
+  const bars = practiceGrid(result.pulse, duration)
+  const harmony = timeline(result.chords, duration)
   const roles = ["chords", "melody", "bass"]
   const titles = ["Chords", "Melody", "Bass"]
   const tracks = [], names = [], sources = []
   roles.forEach((role, i) => {
-    const notes = result[role].filter(e => e.start < duration)
+    const events = role === "chords" ? harmony.filter(e => e.notes.length) : result[role]
+    const notes = events.filter(e => e.start < duration)
       .map(e => ({ ...e, end: Math.min(duration, e.end) }))
     if (!notes.length && !stems[role]) return
     tracks.push(makeSong({ melody: notes }, bars).tracks[1])
     names.push(titles[i] + (notes.length ? " · estimated" : " · listen only"))
     sources.push(stems[role])
   })
+  // Even a percussion-only recording can be auditioned on its original clock.
+  if (!tracks.length && result.chords.length) {
+    tracks.push([])
+    names.push("Original · listen only")
+    sources.push(undefined)
+  }
   if (!tracks.length) throw Error("No clear parts found. Try free play or add a MIDI.")
-  return { bars, tracks, names, sources, estimated: true }
+  return { bars, tracks, names, sources, harmony, estimated: true }
 }
 
 export async function analyze(file, duration, signal, progress) {

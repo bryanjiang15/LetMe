@@ -50,6 +50,8 @@ def guitarset(folder, data, annotations):
         path.with_suffix(".json").write_text(
             json.dumps([a for a in entries if a["namespace"] == "chord"])
         )
+        grid = next(a for a in entries if a["namespace"] == "beat_position")
+        path.with_suffix(".beats").write_text(json.dumps(grid["data"]))
         count += 1
     if count != 9:
         raise ValueError("Expected nine held-out recordings")

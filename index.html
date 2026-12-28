@@ -67,7 +67,7 @@
           <h2 id="guideTitle"><span class="staticOnly">Need a MIDI file?</span><span class="localOnly">Practice from one recording</span></h2>
           <ol class="localOnly">
             <li><strong>Separate the parts</strong><p>LetMe isolates bass, vocals and backing audio. Processing may take several minutes.</p></li>
-            <li><strong>Listen and compare</strong><p>Pick a part and switch between the original, isolated audio and estimated notes. Chords are major or minor approximations.</p></li>
+            <li><strong>Listen and compare</strong><p>Pick a part and switch between the original, isolated audio and estimated notes. Tap any chord to hear that section.</p></li>
             <li><strong>Play by ear</strong><p>Hide or reveal the suggestions. Weak parts stay listen-only. Estimates never mark your playing wrong.</p></li>
           </ol>
           <details id="manual" open><summary class="localOnly">Optional MIDI websites</summary>
@@ -149,7 +149,16 @@
           ><span class="separator"></span><button id="reveal" class="box" hidden>Show notes</button><button id="hint" class="box" data-i="bulb">Hint</button>
         </div>
       </div>
-      <div id="chart" role="group" aria-label="Estimated chord changes" hidden></div>
+      <section id="chart" aria-label="Estimated chord changes" hidden>
+        <div class="chordHeader">
+          <output aria-live="off"></output>
+          <span>Tap a section to listen · Stripes mark uncertain estimates</span>
+          <button class="chordZoom" type="button">Fit song</button>
+        </div>
+        <div class="chordViewport">
+          <div class="chordStrip"><div class="chordCursor"></div></div>
+        </div>
+      </section>
       <section class="instrument" aria-label="Piano roll">
         <div id="roll"></div>
         <div id="keys" aria-label="Piano"></div>

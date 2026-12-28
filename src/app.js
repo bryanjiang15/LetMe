@@ -1,5 +1,5 @@
+import { chartView } from "./harmony.js"
 import { setupImporter } from "./importer.js"
-import { sectionLength } from "./songs.js"
 import { PracticeBar } from "./practice.js"
 import { exercise, clip } from "./timeline.js"
 import { mono, estimatePitch } from "./audio.js"
@@ -154,7 +154,7 @@ function toast(msg, delay = 1800) {
   $("toast").textContent = msg
   if (msg) timer = setTimeout(() => ($("toast").hidden = true), delay)
 }
-let reveal = false
+let reveal = false, updateChart
 $("reveal").onclick = () => {
   reveal = !reveal
   select(bar)
@@ -251,6 +251,14 @@ function draw(fresh) {
         "</div>"
     }
   roll.innerHTML = html
+  for (const e of carried) {
+    if (!song.estimated || !e.label) continue
+    const symbol = document.createElement("span")
+    symbol.className = "symbol"
+    symbol.style.top = (e.end - current.start) * scale / 2 + "%"
+    symbol.textContent = e.label
+    roll.append(symbol)
+  }
   events.forEach(([start, len, notes, , label], i) => {
     if (label && known[i].length === notes.length) {
       const el = document.createElement("span")
@@ -265,7 +273,7 @@ function draw(fresh) {
     $("feedback").textContent = events.length || carried.length ? "By ear" : "No estimate"
     $("next").style.display = "none"
     $("reveal").textContent = reveal ? "Hide notes" : "Show notes"
-    $("reveal").disabled = !song.tracks[track].length
+    $("reveal").disabled = !song.tracks[track].length && !song.harmony?.length
     return
   }
   const done = target < 0
@@ -349,23 +357,14 @@ function select(b, continuous = false) {
   if (!continuous) pause()
   bar = b
   $("rule").textContent = song.estimated
-    ? (song.tracks[track].length ? "Play along and reveal the notes to compare." : "Listen only · No reliable note estimate for this part.")
+    ? (song.tracks[track].length ? "Play along by ear. Hide or show the estimated notes." : "Listen only · No reliable note estimate for this part.")
     : song.free
     ? "Play along by ear or loop a section. Add MIDI for scored practice."
     : "One wrong note restarts the bar. Notes you found stay visible."
   current = song.bars[b]
   events = exercise(song, b, track)
   practice = song.estimated ? null : new PracticeBar(events, saved(b, track, events))
-  const chart = $("chart")
-  chart.hidden = !(song.estimated && reveal && song.tracks[track][0]?.label)
-  if (!chart.hidden) {
-    for (const button of chart.children) {
-      const chord = song.tracks[track][+button.dataset.index]
-      button.ariaPressed = chord.start < current.end && chord.end > current.start
-    }
-    const active = chart.querySelector('[aria-pressed="true"]')
-    if (active) chart.scrollLeft = active.offsetLeft - chart.clientWidth / 3
-  }
+  $("chart").hidden = !(song.estimated && reveal && song.harmony?.length)
   carried = []
   for (const e of clip(song.tracks[track], current.start, current.end)) {
     if (!e.held) continue
@@ -379,7 +378,10 @@ function select(b, continuous = false) {
     const j = groups.findIndex((g) => g[0] === e.attack - song.bars[index].start)
     carried.push({ ...e, notes: e.notes.filter((n) => found[j]?.includes(n)) })
   }
-  $("signature").textContent = song.estimated ? (current.bpm ? "4 pulses" : "By ear") : current.meter ?? "Free play"
+  let signature = current.meter ?? "Free play"
+  if (song.estimated) signature = current.bpm ? "4 pulses" : "By ear"
+  if (current.tracked) signature = current.pickup ? "Pickup" : "Tracked beats"
+  $("signature").textContent = signature
   $("bpm").textContent = !current.bpm ? "Unscored" : (song.estimated ? "≈ " : "") + current.bpm + " BPM"
   keyboard()
   $("barNo").innerHTML =
@@ -391,13 +393,14 @@ function select(b, continuous = false) {
   for (const k of ["prev", "back"]) $(k).disabled = !b
   for (const k of ["skip", "forward"]) $(k).disabled = b >= total - 1
   toast("")
-  if (!continuous) draw()
+  if (!continuous || song.estimated) draw()
   wave()
   clock(current.start)
 }
 
 const fmt = (t) => Math.floor(t / 60) + ":" + String(Math.floor(t) % 60).padStart(2, "0")
 function clock(t) {
+  updateChart?.(t)
   $("time").innerHTML = fmt(t) + " <span>/ " + fmt(duration) + "</span>"
 }
 let waveform = null
@@ -479,7 +482,7 @@ $("loop").onclick = () => {
   loop = !loop
   $("loop").classList.toggle("active", loop)
   $("loop").ariaPressed = loop
-  if (playing && song.free) play()
+  if (playing && (song.free || song.estimated)) play()
 }
 $("speed").onchange = () => {
   const restart = playing
@@ -585,7 +588,7 @@ function pause() {
   clock(current.start)
 }
 let stretched = null, liveSource = null
-function play(beat = null) {
+function play(beat = null, segment = null) {
   pause()
   audio()
   playing = true
@@ -595,9 +598,10 @@ function play(beat = null) {
   bus.connect(song.free ? analyser : output)
   const speed = parseFloat($("speed").value)
   // Let the original audio run continuously across visual section boundaries.
-  const continuous = song.free && !loop && speed === 1
-  const off = current.beats[beat ?? 0]
-  const end = continuous ? duration
+  const continuous = !loop && speed === 1 && beat === null && !segment &&
+    (song.free || (song.estimated && $("playback").value !== "part"))
+  const off = segment?.start ?? current.beats[beat ?? 0]
+  const end = segment ? segment.end : continuous ? duration
     : beat === null ? current.end : (current.beats[beat + 1] ?? current.end)
   const length = end - off
   if (recording && $("playback").value !== "part") {
@@ -631,11 +635,11 @@ function play(beat = null) {
   stamp = ctx.currentTime
   function tick() {
     const dt = (ctx.currentTime - stamp) * speed
-    if (continuous && off + dt >= current.end && bar < total - 1)
-      select(Math.min(total - 1, Math.floor((off + dt) / sectionLength)), true)
+    if ((continuous || segment) && off + dt >= current.end && dt < length)
+      select(song.bars.findIndex(m => m.end > off + dt), true)
     if (dt >= length) {
       pause()
-      if (beat !== null) return
+      if (segment || beat !== null || continuous) return
       if (loop) play()
       else if (bar < total - 1) {
         select(bar + 1)
@@ -710,20 +714,12 @@ function openSong(next, title, key, buffer = null, note = "") {
   $("bpm").previousElementSibling.hidden = !!song.free
   $("lines").hidden = !song.names
   $("lines").replaceChildren(...(song.names ?? []).map((name, i) => new Option(name, i)))
-  reveal = false
+  reveal = !!song.harmony?.length
   $("lines").value = String(track)
-  $("chart").replaceChildren()
-  if (song.estimated) {
-    const harmony = song.tracks.find(t => t[0]?.label) ?? []
-    harmony.forEach((event, i) => {
-      const button = document.createElement("button")
-      button.dataset.index = i
-      button.textContent = event.label + " · " + fmt(event.start)
-      button.title = event.start.toFixed(2) + " – " + event.end.toFixed(2) + " seconds"
-      button.onclick = () => select(song.bars.findIndex(m => m.end > event.start))
-      $("chart").append(button)
-    })
-  }
+  updateChart = chartView($("chart"), song.harmony ?? [], duration, event => {
+    select(song.bars.findIndex(m => m.end > event.start))
+    play(null, event)
+  })
   $("reveal").hidden = !song.estimated
   $("hint").hidden = $("retry").hidden = !!(song.free || song.estimated)
   playbackOptions()

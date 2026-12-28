@@ -101,7 +101,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
         if (!signal.aborted) message.textContent = status
       })
       if (!signal.aborted) start(score, title(audio), null, audio,
-        "Ungraded estimates · Check against the isolated audio. Chords are simplified to major or minor.")
+        "Ungraded estimates · Check against the isolated audio. Chord voicings are approximate.")
     } catch (error) {
       if (signal.aborted) return
       $("analyze").disabled = false

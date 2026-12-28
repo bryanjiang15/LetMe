@@ -29,3 +29,53 @@ test("absent parts do not shift playback, uncertain pulse has no invented BPM", 
   assert.throws(() => localSong({ ...result, chords: [], bass: [] }, {}, 4), /No clear/)
   assert.throws(() => localSong({ ...result, bass: [{ start: 0, end: 1, notes: [125] }] }, {}, 4))
 })
+
+test("harmony covers the recording with no hidden gaps or phantom attacks", () => {
+  const chord = { label: "Cmaj7", notes: [48, 52, 55, 59] }
+  const chords = [
+    { ...chord, start: 0.25, end: 1, confidence: 0.7 },
+    { ...chord, start: 1, end: 2.4, confidence: 0.35 },
+    { start: 2.4, end: 2.8, label: "No chord", notes: [] },
+    { start: 2.8, end: 4.1, label: "Am", notes: [57, 60, 64] },
+  ]
+  const song = localSong({ ...result, chords }, {}, 4)
+  assert.deepEqual(song.harmony.map(e => [e.label, e.start, e.end]), [
+    ["No chord", 0, 0.25], ["Cmaj7", 0.25, 2.4], ["No chord", 2.4, 2.8], ["Am", 2.8, 4],
+  ])
+  assert.equal(song.harmony[1].confidence, 0.35)
+  assert.equal(song.tracks[0].length, 2)
+  assert.deepEqual(exercise(song, 1, 0).map(e => e[4]), ["Am"])
+})
+
+test("tracked downbeats support a pickup, changing tempo and multiple changes per bar", () => {
+  const pulse = { offset: 0.4, bpm: 110, beats: [0.4, 1, 1.55, 2.1, 2.6, 3.08, 3.56], downbeats: [0.4, 2.1] }
+  const chords = [
+    { label: "D", start: 0, end: 0.8, notes: [50, 54, 57] },
+    { label: "Em", start: 0.8, end: 1.6, notes: [52, 55, 59] },
+    { label: "G", start: 1.6, end: 3.99, notes: [55, 59, 62] },
+  ]
+  const song = localSong({ ...result, chords, pulse }, {}, 4)
+  assert.ok(song.bars[0].pickup)
+  assert.deepEqual(song.bars.map(b => b.beats), [[0], [0.4, 1, 1.55], [2.1, 2.6, 3.08, 3.56]])
+  assert.equal(song.bars[2].end, 4)
+  assert.equal(song.harmony.at(-1).end, 4)
+  assert.deepEqual(exercise(song, 1, 0).map(e => e[4]), ["Em", "G"])
+  assert.deepEqual(exercise(song, 2, 0), [])
+})
+
+test("no-chord sections are only for display", () => {
+  const chords = [{ start: 0, end: 4, label: "No chord", notes: [] }]
+  const song = localSong({ ...result, chords }, { chords: "audio" }, 4)
+  assert.deepEqual(song.tracks[0], [])
+  assert.deepEqual(song.harmony, chords)
+  assert.deepEqual(exercise(song, 0, 0), [])
+})
+
+test("a percussion-only analysis can play the original without creating targets", () => {
+  const chords = [{ start: 0, end: 4, label: "No chord", notes: [] }]
+  const song = localSong({ ...result, chords, bass: [] }, {}, 4)
+  assert.equal(song.tracks.length, 1)
+  assert.equal(song.tracks[0].length, 0)
+  assert.deepEqual(song.harmony, chords)
+  assert.match(song.names[0], /listen only/)
+})

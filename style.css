@@ -1043,6 +1043,23 @@ html:not([data-local]) .localOnly, html[data-local] .staticOnly { display: none 
 #message:not(:empty) { padding: 12px; border-radius: 8px; background: #edf6ef }
 #message.error { background: #fff1ea }
 #player:has(#reveal:not([hidden])) .toolbar { flex-wrap: wrap }
-#chart { position:relative; display:flex; gap:6px; overflow-x:auto; padding:3px 0 10px }
-#chart button { background:#eaeae4; padding:6px 12px; font-size:14px }
-#chart button[aria-pressed="true"] { background:#c8efde; color:#154735 }
+#chart { margin: 0 0 12px; min-width: 0 }
+.chordHeader { display: flex; justify-content: space-between; align-items: baseline;
+  flex-wrap: wrap; gap: 2px 16px; margin: 0 0 6px; font-size: 12px; color: #5a5d57 }
+.chordZoom { padding: 3px 9px; background: var(--line); color: var(--ink) }
+.chordHeader output { margin-right: auto; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink) }
+.chordViewport { overflow-x: auto; scrollbar-width: thin; border-radius: 8px }
+.chordStrip { min-width: 100%; height: 54px; position: relative }
+.chordStrip button { position: absolute; top: 0; height: 100%; border-radius: 0;
+  flex-direction: column; gap: 1px; background-color: #deece5; color: #1d493a; overflow: hidden;
+  box-shadow: inset -1px 0 var(--bg); font-size: 15px }
+.chordStrip button span, .chordStrip small { max-width: 100%; overflow: hidden; text-overflow: ellipsis }
+.chordStrip small { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums }
+.chordStrip button.rest { color: #53564f; background-color: var(--line) }
+.chordStrip button.uncertain { background-image: repeating-linear-gradient(125deg, transparent 0 5px, #24443113 5px 8px) }
+.chordStrip button[aria-current] { background-color: #1c493b; color: white }
+.chordStrip button:hover, .chordStrip button:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px }
+.chordCursor { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--orange); z-index: 1; pointer-events: none }
+@media (max-width: 700px) {
+  .chordHeader span { order: 1; width: 100% }
+}
