@@ -1,15 +1,32 @@
 # LetMe
 
-Practice your own song by ear on an interactive piano. **One MIDI file is enough for scored practice.** No stems, chord chart, input folder, special filenames or account with LetMe are required.
+Drop one **MP3 or WAV** into the local player. LetMe separates bass, vocals and accompaniment, then suggests notes and chord changes for ear training. No external transcription site, MIDI download or input folder is needed. A MIDI file still enables scored practice.
+
+## Start locally
+
+Install Node.js 22+ and Python 3.12 with pip and venv. In the project directory run `npm start`. Open [LetMe on this computer](http://127.0.0.1:3000) when the terminal says it is ready. Keep that terminal open until you finish. Press Ctrl+C to stop.
+
+The first run needs internet access to install the MIDI reader, build tools and Python packages in a project environment, and to cache the 320 MiB HDemucs model. Allow a few GB of free disk space. Set the PYTHON environment variable to the Python executable before the first start if needed. Tested on Linux x86-64 with CPU inference and Python 3.12.
+
+1. Choose or drop one recording. Analysis starts automatically. It can take several minutes on a CPU. Use **Play along without scoring** to skip processing, or remove the recording to cancel.
+2. Choose **Chords**, **Melody** or **Bass**. Switch **Original** to **Isolated audio** to hear the selected part. Chord playback uses the accompaniment and bass. **Estimated notes** plays the suggested pitches on their own.
+3. Loop a section, slow it down, and play what you hear. Use **Show notes** to compare. On the chord track, click a timestamp to jump to the section containing that change.
+4. Use **Add MIDI** if you have a matching score and want graded practice.
+
+**Accuracy limits.** The melody detector follows one pitch in the vocal stem. Instrumental leads, overlapping voices, quick repetitions and pitch slides can be missed. Chord suggestions reduce harmony to major or minor triads, with gaps where the estimate is ambiguous. Weak parts may be listen-only or absent. The grid groups an estimated pulse into fours and falls back to eight-second sections. It cannot reliably infer meter or tempo changes. See [measured results and reproduction steps](benchmark/LOCAL.md).
+
+The server accepts mono or stereo MP3 and WAV, 8–96 kHz, 1 second to 10 minutes, up to 128 MiB. One analysis runs at a time. Audio passes from the browser to a server bound to 127.0.0.1 and is processed in memory. No recording is sent to an external analysis service. The first model download is checked against a pinned SHA-256 digest. Later local analyses can run offline.
+
+## Other input options
 
 | What you have | What to do |
 | --- | --- |
 | MIDI (.mid or .midi) | Drop it into LetMe and pick a pitched instrument. |
-| MP3 or WAV | Drop it in and choose **Play along without scoring**, or follow the conversion steps below. |
+| MP3 or WAV | Drop it in for automatic local analysis or skip to free play. |
 | Recording and matching MIDI | Choose both files together, in either order. Switch between **Original** and **Practice part**. |
 | Direct file URL | Open **Open a direct file link** and paste an HTTPS URL ending in one of the supported extensions. |
 
-## Get a score from a recording
+## Optional external MIDI conversion for grading
 
 1. Drop the original MP3 or WAV into LetMe if you want to hear it during practice. Leave the tab open. If you imported an audio URL, use **Save audio for the transcriber** to get a local copy.
 2. Open [MuScriptor](https://muscriptor.kyutai.org/) for a full mix or [Spotify Basic Pitch](https://basicpitch.spotify.com/) for a solo instrument. Both links are in the app. Select the same recording on the site and preview the result.
@@ -20,19 +37,19 @@ Only the MIDI defines the notes and bars. Transcription errors affect scoring. U
 
 ### Files, links and privacy
 
-Local files are processed in your browser. LetMe never sends your recording to a transcriber or reads your Downloads folder. You select the file on the external site and bring the MIDI back. Closing or reloading the tab clears the selected files. Progress is stored locally for the same MIDI when browser storage and file hashing are available.
+LetMe never reads your Downloads folder. You select the file on the external site and bring the MIDI back. Closing or reloading the tab clears the selected files. Progress is stored locally for the same MIDI when browser storage and file hashing are available.
 
 Direct links fetch a file in your browser without credentials. The host must permit cross-origin access. Link imports are limited to 8 MiB for MIDI and 128 MiB for audio. For a blocked link, a login page, or a share page, download the file first. Streaming links such as Spotify or YouTube pages are unsupported.
 
-## Practice
+## Scored MIDI practice
 
 Listen to a bar or tap a beat. Play the notes in order with the on-screen piano, a MIDI keyboard or a microphone for single notes. Simultaneous notes can be played in any order. A wrong note restarts that bar and part. Discovered notes remain visible. **Hint** plays one target without awarding credit. **Settings** controls octave matching, key labels, volume and ensemble playback. Percussion is excluded. The app reports unsupported notes or invalid timing.
 
 Free play offers eight-second sections, a live spectrum, looping and speed controls. It has no graded targets.
 
-## Run from source
+## Static and standalone versions
 
-Use Node.js 22+ and Python 3. Run `npm start` and open [localhost:3000](http://localhost:3000). The first start installs the pinned MIDI reader and build tool. For a self-contained offline player, run `npm run setup` once, then `npm run standalone` and open `dist/LetMe-Play.html`. External sites and remote file links require internet access. For static hosting include the generated MIDI reader in `assets/transcription/`.
+Run `npm run start:static` for the browser-only player. To generate the standalone file, run `npm run setup` once, then `npm run standalone` and open `dist/LetMe-Play.html`. These versions support MIDI practice, free play and optional website links. Local separation requires `npm start`.
 
 Run `npm test` for local tests. After setup, `npm run benchmark` checks development fixtures against public reference MIDI files, or pass `npm run benchmark -- /path/to/references` to run offline. See [recording checks](benchmark/RECORDINGS.md) for the limits of those measurements.
 

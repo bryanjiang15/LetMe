@@ -1035,3 +1035,14 @@ dialog .primary {
   .importGrid section { padding: 22px }
   .privacy { margin-top: 10px }
 }
+
+html:not([data-local]) .localOnly, html[data-local] .staticOnly { display: none }
+#manual summary { cursor: pointer; margin-top: 18px; font-weight: 650 }
+#analyze { width: 100%; margin: 10px 0; background: #205948 }
+#analyze:hover { background: #163d33 }
+#message:not(:empty) { padding: 12px; border-radius: 8px; background: #edf6ef }
+#message.error { background: #fff1ea }
+#player:has(#reveal:not([hidden])) .toolbar { flex-wrap: wrap }
+#chart { position:relative; display:flex; gap:6px; overflow-x:auto; padding:3px 0 10px }
+#chart button { background:#eaeae4; padding:6px 12px; font-size:14px }
+#chart button[aria-pressed="true"] { background:#c8efde; color:#154735 }

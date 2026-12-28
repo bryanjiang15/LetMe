@@ -1,3 +1,4 @@
+import { analyze } from "./local.js"
 import { classifyFiles, download } from "./imports.js"
 import { freePlay, midiSong } from "./songs.js"
 import { fingerprint } from "./storage.js"
@@ -20,10 +21,13 @@ async function readScore(file) {
 }
 
 export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
+  const local = document.documentElement.hasAttribute("data-local")
+  $("manual").open = !local
   let pending = null, currentAudio = null, request
 
   function cancel() {
     request?.abort()
+    $("analyze").disabled = false
     $("message").textContent = ""
     $("url").value = ""
     $("byLink").open = false
@@ -46,6 +50,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
       save.href = URL.createObjectURL(audio.download)
       save.download = audio.name
     }
+    $("analyze").disabled = false
     pending = audio
     $("pending").hidden = !audio
     $("audioName").textContent = audio?.name ?? ""
@@ -57,7 +62,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
   }
   function start(score, name, key, audio, note = "") {
     cancel()
-    currentAudio = score.free ? audio : null
+    currentAudio = score.free || score.estimated ? audio : null
     setAudio(null)
     openSong(score, name, key, audio?.buffer, note)
   }
@@ -82,10 +87,34 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
   }
   $("listen").onclick = () => start(freePlay(pending.buffer.duration), title(pending), null, pending)
 
+  $("analyze").onclick = async () => {
+    request?.abort()
+    request = new AbortController()
+    const { signal } = request
+    const audio = pending
+    $("analyze").disabled = true
+    const message = $("message")
+    message.classList.remove("error")
+    message.textContent = "Reading audio locally…"
+    try {
+      const score = await analyze(audio.file, audio.buffer.duration, signal, status => {
+        if (!signal.aborted) message.textContent = status
+      })
+      if (!signal.aborted) start(score, title(audio), null, audio,
+        "Ungraded estimates · Check against the isolated audio. Chords are simplified to major or minor.")
+    } catch (error) {
+      if (signal.aborted) return
+      $("analyze").disabled = false
+      message.classList.add("error")
+      message.textContent = error.message
+    }
+  }
+
   async function receive(files, link) {
     request?.abort()
     request = new AbortController()
     const { signal } = request
+    $("analyze").disabled = false
     const message = $("message")
     message.textContent = link ? "Downloading…" : "Opening…"
     message.classList.remove("error")
@@ -97,10 +126,11 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
         message.textContent = "Reading recording…"
         const buffer = await decode(audio)
         if (signal.aborted) return
-        setAudio({ name: audio.name, buffer, download: link ? audio : null })
+        setAudio({ name: audio.name, file: audio, buffer, download: link ? audio : null })
         $("url").value = ""
         $("byLink").open = false
       }
+      if (!midi && local) return $("analyze").click()
       if (!midi) {
         message.textContent = ""
         return

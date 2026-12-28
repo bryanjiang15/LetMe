@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test",
     "benchmark": "node benchmark/parts.mjs",
-    "start": "python3 -m http.server 3000 --bind 127.0.0.1",
+    "start": "node tools/local.mjs",
+    "start:static": "node tools/ensure-build.mjs && python3 -m http.server 3000 --bind 127.0.0.1",
     "setup": "npm ci --prefix tools && npm run build",
     "build": "node tools/build.mjs",
     "prestart": "node tools/ensure-build.mjs",

@@ -154,6 +154,11 @@ function toast(msg, delay = 1800) {
   $("toast").textContent = msg
   if (msg) timer = setTimeout(() => ($("toast").hidden = true), delay)
 }
+let reveal = false
+$("reveal").onclick = () => {
+  reveal = !reveal
+  select(bar)
+}
 function draw(fresh) {
   if (song.free) {
     $("feedback").textContent = "Play along"
@@ -164,8 +169,10 @@ function draw(fresh) {
     return
   }
   const scale = 100 / (current.end - current.start)
-  const { take: s, known, target } = practice,
-    roll = $("roll")
+  const { take: s, known, target } = song.estimated
+    ? { take: events.map(e => e[2]), known: events.map(e => reveal ? e[2] : []), target: -1 }
+    : practice
+  const roll = $("roll")
   let html = ""
   for (const n in slots) {
     let black = pitches[n % 12].length > 1,
@@ -253,6 +260,14 @@ function draw(fresh) {
       roll.append(el)
     }
   })
+  if (song.estimated) {
+    $("feedback").classList.remove("done")
+    $("feedback").textContent = events.length || carried.length ? "By ear" : "No estimate"
+    $("next").style.display = "none"
+    $("reveal").textContent = reveal ? "Hide notes" : "Show notes"
+    $("reveal").disabled = !song.tracks[track].length
+    return
+  }
   const done = target < 0
   $("retry").disabled = !events.length
   $("feedback").classList.toggle("done", done && events.length > 0)
@@ -282,7 +297,7 @@ function draw(fresh) {
   }
 }
 function guess(n, externalInput = false) {
-  if (song.free) {
+  if (song.free || song.estimated) {
     if (!externalInput) tone(n, 0, 0.85, 1)
     $("feedback").textContent = nameOf(n)
     keys[n]?.animate([{ backgroundColor: "#81e0b5" }, { backgroundColor: "transparent" }], 420)
@@ -333,30 +348,46 @@ function select(b, continuous = false) {
   if (b < 0 || b >= total) return
   if (!continuous) pause()
   bar = b
-  $("rule").textContent = song.free
+  $("rule").textContent = song.estimated
+    ? (song.tracks[track].length ? "Play along and reveal the notes to compare." : "Listen only · No reliable note estimate for this part.")
+    : song.free
     ? "Play along by ear or loop a section. Add MIDI for scored practice."
     : "One wrong note restarts the bar. Notes you found stay visible."
   current = song.bars[b]
   events = exercise(song, b, track)
-  practice = new PracticeBar(events, saved(b, track, events))
+  practice = song.estimated ? null : new PracticeBar(events, saved(b, track, events))
+  const chart = $("chart")
+  chart.hidden = !(song.estimated && reveal && song.tracks[track][0]?.label)
+  if (!chart.hidden) {
+    for (const button of chart.children) {
+      const chord = song.tracks[track][+button.dataset.index]
+      button.ariaPressed = chord.start < current.end && chord.end > current.start
+    }
+    const active = chart.querySelector('[aria-pressed="true"]')
+    if (active) chart.scrollLeft = active.offsetLeft - chart.clientWidth / 3
+  }
   carried = []
   for (const e of clip(song.tracks[track], current.start, current.end)) {
     if (!e.held) continue
+    if (song.estimated) {
+      if (reveal) carried.push(e)
+      continue
+    }
     const index = song.bars.findIndex((m) => m.end > e.attack)
     const groups = exercise(song, index, track)
     const found = new PracticeBar(groups, saved(index, track, groups)).known
     const j = groups.findIndex((g) => g[0] === e.attack - song.bars[index].start)
     carried.push({ ...e, notes: e.notes.filter((n) => found[j]?.includes(n)) })
   }
-  $("signature").textContent = current.meter ?? "Free play"
-  $("bpm").textContent = song.free ? "Unscored" : current.bpm + " BPM"
+  $("signature").textContent = song.estimated ? (current.bpm ? "4 pulses" : "By ear") : current.meter ?? "Free play"
+  $("bpm").textContent = !current.bpm ? "Unscored" : (song.estimated ? "≈ " : "") + current.bpm + " BPM"
   keyboard()
   $("barNo").innerHTML =
     (current.pickup ? "Pickup" : "Bar " + (b + 1 - Number(!!song.bars[0].pickup))) +
     " <span>/ " +
     (total - Number(!!song.bars[0].pickup)) +
     "</span>"
-  if (song.free) $("barNo").textContent = fmt(current.start) + " – " + fmt(current.end)
+  if (song.free || song.estimated) $("barNo").textContent = fmt(current.start) + " – " + fmt(current.end)
   for (const k of ["prev", "back"]) $(k).disabled = !b
   for (const k of ["skip", "forward"]) $(k).disabled = b >= total - 1
   toast("")
@@ -570,7 +601,7 @@ function play(beat = null) {
     : beat === null ? current.end : (current.beats[beat + 1] ?? current.end)
   const length = end - off
   if (recording && $("playback").value !== "part") {
-    const source = recording
+    const source = $("playback").value === "isolated" ? song.sources[track] : recording
     const src = ctx.createBufferSource()
     liveSource = src
     src.connect(bus)
@@ -675,11 +706,27 @@ function openSong(next, title, key, buffer = null, note = "") {
   if (song.free) {
     if (loop) $("loop").click()
   } else if (!loop) $("loop").click()
-  $("addMidi").hidden = !song.free
+  $("addMidi").hidden = !song.free && !song.estimated
   $("bpm").previousElementSibling.hidden = !!song.free
   $("lines").hidden = !song.names
   $("lines").replaceChildren(...(song.names ?? []).map((name, i) => new Option(name, i)))
-  $("hint").hidden = $("retry").hidden = !!song.free
+  reveal = false
+  $("lines").value = String(track)
+  $("chart").replaceChildren()
+  if (song.estimated) {
+    const harmony = song.tracks.find(t => t[0]?.label) ?? []
+    harmony.forEach((event, i) => {
+      const button = document.createElement("button")
+      button.dataset.index = i
+      button.textContent = event.label + " · " + fmt(event.start)
+      button.title = event.start.toFixed(2) + " – " + event.end.toFixed(2) + " seconds"
+      button.onclick = () => select(song.bars.findIndex(m => m.end > event.start))
+      $("chart").append(button)
+    })
+  }
+  $("reveal").hidden = !song.estimated
+  $("hint").hidden = $("retry").hidden = !!(song.free || song.estimated)
+  playbackOptions()
   for (const id of ["prev", "back", "skip", "forward", "loop"]) {
     const label = $(id).ariaLabel.replace(/bar|section/, song.free ? "section" : "bar")
     $(id).ariaLabel = $(id).title = label
@@ -688,10 +735,19 @@ function openSong(next, title, key, buffer = null, note = "") {
   $("prefs").close()
   $("title").focus()
   const first = song.tracks[track][0]?.start ?? 0
-  select(Math.max(0, song.bars.findIndex(m => m.end > first)))
+  const initial = Math.max(0, song.bars.findIndex(m => m.end > first))
+  select(song.estimated && !initial && song.bars[0].pickup && total > 1 ? 1 : initial)
+}
+function playbackOptions() {
+  const isolated = !!song.sources?.[track]
+  $("isolated").hidden = !isolated
+  $("synth").hidden = !song.tracks[track].length
+  $("synth").textContent = song.estimated ? "Estimated notes" : "Practice part"
+  if ($("playback").selectedOptions[0]?.hidden) $("playback").value = isolated ? "isolated" : "original"
 }
 $("lines").onchange = () => {
   track = Number($("lines").value)
+  playbackOptions()
   select(bar)
 }
 let stream,

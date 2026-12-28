@@ -11,3 +11,5 @@ __pycache__/
 *.letme.json
 
 /dist/
+/.venv/
+/.local-references/

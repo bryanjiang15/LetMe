@@ -1,5 +1,7 @@
 # Practice quality checks
 
+For automatic audio processing see [local analysis results](LOCAL.md).
+
 ## Development fixtures
 
 These results measure fidelity to a MIDI arrangement. They say nothing about how accurately a model can transcribe an unknown recording.

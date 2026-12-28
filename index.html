@@ -32,7 +32,8 @@
     <main id="upload" class="wrap" aria-labelledby="songPicker">
       <div class="intro">
         <h1 id="songPicker">Learn your song by ear<span>.</span></h1>
-        <p>Open a MIDI file for note-by-note practice. Have an MP3 or WAV? Play along or convert it with the steps below.</p>
+        <p class="staticOnly">Open a MIDI file for note-by-note practice. Have an MP3 or WAV? Play along or convert it with the steps below.</p>
+        <p class="localOnly">Drop an MP3 or WAV to separate parts and estimate notes on your computer. Open MIDI for scored practice.</p>
       </div>
       <div class="importGrid">
         <section id="drop" aria-label="Import music">
@@ -41,6 +42,7 @@
               <strong id="audioName"></strong>
               <button id="clear" class="square" data-i="close" aria-label="Remove recording"></button>
             </div>
+            <button class="primary localOnly" id="analyze">Analyze on this computer</button>
             <a id="saveAudio" hidden>Save audio for the transcriber</a>
             <button class="box" id="listen" data-i="play">Play along without scoring</button>
           </div>
@@ -62,7 +64,13 @@
           <p id="message" role="status"></p>
         </section>
         <section id="guide" aria-labelledby="guideTitle">
-          <h2 id="guideTitle">Need a MIDI file?</h2>
+          <h2 id="guideTitle"><span class="staticOnly">Need a MIDI file?</span><span class="localOnly">Practice from one recording</span></h2>
+          <ol class="localOnly">
+            <li><strong>Separate the parts</strong><p>LetMe isolates bass, vocals and backing audio. Processing may take several minutes.</p></li>
+            <li><strong>Listen and compare</strong><p>Pick a part and switch between the original, isolated audio and estimated notes. Chords are major or minor approximations.</p></li>
+            <li><strong>Play by ear</strong><p>Hide or reveal the suggestions. Weak parts stay listen-only. Estimates never mark your playing wrong.</p></li>
+          </ol>
+          <details id="manual" open><summary class="localOnly">Optional MIDI websites</summary>
           <ol>
             <li><strong>Choose a transcriber</strong>
               <a id="muscriptor" href="https://muscriptor.kyutai.org/" target="_blank" rel="noopener noreferrer">MuScriptor <span>Full song</span></a>
@@ -80,6 +88,7 @@
               <p>Return with the .mid or .midi file and pick an instrument. LetMe grades against the MIDI, so transcription errors can affect scoring.</p>
             </li>
           </ol>
+          </details>
         </section>
       </div>
       <p class="privacy">LetMe processes files on your device. Opening a transcriber sends no audio. You choose what to share on that site.</p>
@@ -94,7 +103,8 @@
               <span id="kind">MIDI score</span>
               <select id="playback" aria-label="Playback source" hidden>
                 <option value="original">Original</option>
-                <option value="part">Practice part</option>
+                <option id="isolated" value="isolated" hidden>Isolated audio</option>
+                <option value="part" id="synth">Practice part</option>
               </select>
               <b></b><span id="bpm"></span><b></b><span id="signature"></span>
             </div>
@@ -136,9 +146,10 @@
           <button id="back" class="box" data-i="left" aria-label="Previous bar"></button>
           <div id="barNo"></div>
           <button id="forward" class="box" data-i="right" aria-label="Next bar"></button
-          ><span class="separator"></span><button id="hint" class="box" data-i="bulb">Hint</button>
+          ><span class="separator"></span><button id="reveal" class="box" hidden>Show notes</button><button id="hint" class="box" data-i="bulb">Hint</button>
         </div>
       </div>
+      <div id="chart" role="group" aria-label="Estimated chord changes" hidden></div>
       <section class="instrument" aria-label="Piano roll">
         <div id="roll"></div>
         <div id="keys" aria-label="Piano"></div>
