@@ -11,8 +11,19 @@ export function recordingKey(hash, bpm, offset = 0) {
   return "wav-" + bpm + "-" + hash + (offset ? "@" + offset : "")
 }
 
+const progressPrefix = song => "letme:v1:" + song + ":"
+
+export function clearProgress(song) {
+  try {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith(progressPrefix(song))) localStorage.removeItem(key)
+  } catch {
+    // Browser storage may be disabled.
+  }
+}
+
 export function progressStore(song) {
-  const prefix = "letme:v1:" + song + ":"
+  const prefix = progressPrefix(song)
   const session = new Map()
   return {
     read(key) {

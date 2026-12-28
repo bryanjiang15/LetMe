@@ -1,7 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { analyze, localSong, restoreSong } from "../src/local.js"
-import { exercise } from "../src/timeline.js"
+import { PracticeBar } from "../src/practice.js"
+import { exercise, practiceGroups } from "../src/timeline.js"
 
 const result = {
   pulse: { bpm: 120, offset: 0 },
@@ -112,4 +113,32 @@ test("streamed estimates and PCM survive a structured clone without reanalysis",
   assert.deepEqual(restored.tracks, localSong(result, {}, 4).tracks)
   assert.deepEqual(restored.harmony, localSong(result, {}, 4).harmony)
   assert.equal(fetch.mock.calls.length, 1)
+})
+
+test("estimated chords keep partial matches and support hints, retry and resume", () => {
+  const song = localSong(result, {}, 4)
+  const groups = practiceGroups(song, 0, 0)
+  const bar = new PracticeBar(groups, null, song)
+  assert.equal(bar.play(67).type, "hit")
+  assert.equal(bar.play(67).type, "ignored")
+  assert.equal(bar.play(61).type, "mismatch")
+  assert.equal(bar.hint(), 48)
+  const resumed = new PracticeBar(groups, structuredClone(bar.snapshot()), song)
+  assert.equal(resumed.play(60, false).type, "mismatch")
+  resumed.play(60)
+  resumed.play(64)
+  assert.ok(resumed.complete)
+  resumed.retry()
+  assert.equal(resumed.complete, false)
+  assert.equal(resumed.hint(), 48)
+  assert.deepEqual(resumed.known, [[55, 48, 52]])
+})
+
+test("held-only estimates are playable without adding attacks or targets in silent bars", () => {
+  const song = localSong(result, { melody: "listen only" }, 6)
+  assert.deepEqual(exercise(song, 1, 0), [])
+  assert.deepEqual(practiceGroups(song, 1, 0)[0].slice(0, 3), [0, 1, [48, 52, 55]])
+  assert.deepEqual(practiceGroups(song, 2, 0), [])
+  assert.deepEqual(practiceGroups(song, 0, 1), [])
+  assert.deepEqual(practiceGroups({ ...song, estimated: false }, 1, 0), [])
 })

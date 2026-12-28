@@ -1,7 +1,8 @@
 // A group starts with [offset, duration, MIDI pitches]. Timing units are opaque here.
 // Only the order of groups affects scoring. A chord can be built one note at a time.
 export class PracticeBar {
-  constructor(groups, saved) {
+  constructor(groups, saved, { estimated = false } = {}) {
+    this.estimated = estimated
     this.groups = groups
     this.known = groups.map(() => [])
     this.retry()
@@ -35,6 +36,7 @@ export class PracticeBar {
         ? notes.find((note) => note % 12 === pitch % 12)
         : undefined
     if (match === undefined) {
+      if (this.estimated) return { type: "mismatch" }
       this.retry()
       return { type: "mistake" }
     }

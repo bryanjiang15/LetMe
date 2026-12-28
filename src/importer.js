@@ -2,7 +2,7 @@ import { saveSong, listSongs, loadSong, deleteSong } from "./library.js"
 import { analyze, restoreSong } from "./local.js"
 import { classifyFiles, download } from "./imports.js"
 import { freePlay, midiSong } from "./songs.js"
-import { fingerprint } from "./storage.js"
+import { fingerprint, clearProgress } from "./storage.js"
 
 const $ = id => document.getElementById(id)
 const title = file => file.name.replace(/\.[^.]+$/, "")
@@ -26,7 +26,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
   $("manual").open = !local
   let pending = null, currentAudio = null, request
 
-  const estimates = "Ungraded estimates · Check against the isolated audio. Chord voicings are approximate."
+  const estimates = "Practice uses estimates. Check them against the isolated audio."
   async function reopen(id) {
     cancel()
     request = new AbortController()
@@ -39,7 +39,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
       if (signal.aborted) return
       const buffer = await decode(file)
       if (signal.aborted) return
-      start(restoreSong(analysis, buffer.duration), title(file), null,
+      start(restoreSong(analysis, buffer.duration), title(file), "estimate-" + id,
         { file, name: file.name, buffer }, "Saved in this browser · " + estimates)
     } catch {
       if (signal.aborted) return
@@ -71,6 +71,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
           if (!confirm("Delete " + entry.name + " and its analysis from this browser?")) return
           try {
             await deleteSong(entry.id)
+            clearProgress("estimate-" + entry.id)
             refreshLibrary()
           } catch {
             $("message").textContent = "Couldn’t delete the saved song."
@@ -163,18 +164,19 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
       })
       if (signal.aborted) return
       const score = restoreSong(analysis, audio.buffer.duration)
+      let key = null
       let status = "Session only"
       if ($("saveLocal").checked) {
         message.textContent = "Saving in this browser…"
         try {
-          await saveSong(audio.file, analysis, audio.buffer.duration)
+          key = "estimate-" + await saveSong(audio.file, analysis, audio.buffer.duration)
           status = "Saved in this browser"
           refreshLibrary()
         } catch {
           status = "Not saved. Check free space and browser storage permissions before refreshing."
         }
       }
-      if (!signal.aborted) start(score, title(audio), null, audio, status + " · " + estimates)
+      if (!signal.aborted) start(score, title(audio), key, audio, status + " · " + estimates)
     } catch (error) {
       if (signal.aborted) return
       $("analyze").disabled = false
