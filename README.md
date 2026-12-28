@@ -12,11 +12,12 @@ The first run needs internet access to install the MIDI reader, build tools and 
 2. Choose **Chords**, **Melody** or **Bass**. Adjust **Original**, **Isolated audio** and **Estimated notes** while playing. For example, turn the original down to 0%, set isolated audio to 40% and raise the estimated notes to compare them with the selected part. Use the source menu to solo any available layer. Chord isolation includes accompaniment and bass.
 3. Tap a chord to hear its exact time range with the selected playback source. The strip follows the recording, so longer sections take more space. Use **Fit song** for the entire progression and **Zoom in** for detail. Stripes flag uncertain estimates. **No chord** marks silence or a section where the model found no clear harmony.
 4. Loop a bar, slow it down or switch off looping for continuous playback. Use **Hide notes** to practice by ear and **Show notes** to compare.
-5. Use **Add MIDI** if you have a matching score and want graded practice.
+5. Play the highlighted group with the on-screen piano or choose a MIDI keyboard below it. For microphone input, stop playback and play one note at a time. Match chord tones in any order. Matches light up and count toward bar completion. **Hint** plays the next missing pitch. A mismatch keeps your progress because estimates can be inaccurate. A bar containing only sustained notes lets you practice those pitches. Bars without estimates allow free play.
+6. Use **Add MIDI** if you have a matching score and want graded practice.
 
 ### Saved songs
 
-Local analysis automatically saves the recording, separated audio, note estimates, beat grid and chords in this browser. Wait for **Saved in this browser** before refreshing. Choose **Open song** or reload the page and select a track under **Saved songs** to skip analysis. Processing identical audio again updates its entry. **Delete** removes the browser copy and leaves your original file untouched.
+Local analysis automatically saves the recording, separated audio, note estimates, beat grid and chords in this browser. Wait for **Saved in this browser** before refreshing. Choose **Open song** or reload the page and select a track under **Saved songs** to skip analysis. Practice progress is saved in browser storage per part and bar when available. Processing identical audio again updates its entry. **Delete** removes the browser copy and leaves your original file untouched.
 
 Use the same browser profile and address each time. Switching between localhost and 127.0.0.1 opens separate libraries. Clearing site data, private browsing or storage pressure can remove songs. Keep your originals. Uncheck **Save processed songs in this browser** before importing for a session-only analysis. If storage is unavailable or full, you can still play the result in the current tab.
 

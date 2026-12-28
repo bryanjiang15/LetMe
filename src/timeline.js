@@ -125,11 +125,11 @@ export function clip(track, start, end) {
     }))
 }
 
-export function exercise(song, index, track) {
+export function exercise(song, index, track, { includeHeld = false } = {}) {
   const { start, end } = song.bars[index]
   const groups = []
   for (const e of clip(song.tracks[track], start, end)) {
-    if (e.held) continue
+    if (e.held && !includeHeld) continue
     let group = groups.at(-1)
     if (!group || group[0] !== e.start - start) {
       group = [e.start - start, 0, [], {}, e.label]
@@ -142,4 +142,13 @@ export function exercise(song, index, track) {
     }
   }
   return groups
+}
+
+// A sustained estimate can fill an entire practice bar. Let the player
+// match it without adding an attack to the score or audio timeline.
+export function practiceGroups(song, index, track) {
+  const attacks = exercise(song, index, track)
+  return song.estimated && !attacks.length
+    ? exercise(song, index, track, { includeHeld: true })
+    : attacks
 }

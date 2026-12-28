@@ -1,7 +1,7 @@
 import { chartView } from "./harmony.js"
 import { setupImporter } from "./importer.js"
 import { PracticeBar } from "./practice.js"
-import { exercise, clip } from "./timeline.js"
+import { exercise, clip, practiceGroups } from "./timeline.js"
 import { mono, estimatePitch } from "./audio.js"
 import { stretch } from "./stretch.js"
 import { progressStore } from "./storage.js"
@@ -143,7 +143,7 @@ function saved(i, t, groups) {
 }
 let warned = false
 function save() {
-  if (!store.save(id(), { ...practice.snapshot(), revision: JSON.stringify(events) }) && !warned) {
+  if (!store.save(id(), { ...practice.snapshot(), revision: JSON.stringify(events) }) && !warned && !song.estimated) {
     warned = true
     toast("Progress is available for this session only.")
   }
@@ -169,9 +169,8 @@ function draw(fresh) {
     return
   }
   const scale = 100 / (current.end - current.start)
-  const { take: s, known, target } = song.estimated
-    ? { take: events.map(e => e[2]), known: events.map(e => reveal ? e[2] : []), target: -1 }
-    : practice
+  const { take: s, target } = practice
+  const known = song.estimated && reveal ? events.map(e => e[2]) : practice.known
   const roll = $("roll")
   let html = ""
   for (const n in slots) {
@@ -269,12 +268,15 @@ function draw(fresh) {
     }
   })
   if (song.estimated) {
-    $("feedback").classList.remove("done")
-    $("feedback").textContent = events.length || carried.length ? "By ear" : "No estimate"
-    $("next").style.display = "none"
+    $("hint").hidden = $("retry").hidden = !events.length
     $("reveal").textContent = reveal ? "Hide notes" : "Show notes"
     $("reveal").disabled = !song.tracks[track].length && !song.harmony?.length
-    return
+    if (!events.length) {
+      $("feedback").classList.remove("done")
+      $("feedback").textContent = "No estimate · Play freely"
+      $("next").style.display = "none"
+      return
+    }
   }
   const done = target < 0
   $("retry").disabled = !events.length
@@ -288,9 +290,9 @@ function draw(fresh) {
         ? "Held from earlier"
         : "No clear notes"
   else {
-    const sequential = events.every((e) => e[2].length === 1),
+    const sequential = song.estimated || events.every((e) => e[2].length === 1),
       count = sequential ? s.flat().length : s[target].length,
-      of = sequential ? events.length : events[target][2].length
+      of = sequential ? events.reduce((sum, e) => sum + e[2].length, 0) : events[target][2].length
     $("feedback").innerHTML =
       '<span class="dots">' +
       Array.from(
@@ -305,18 +307,25 @@ function draw(fresh) {
   }
 }
 function guess(n, externalInput = false) {
-  if (song.free || song.estimated) {
+  if (song.free || (song.estimated && !events.length)) {
     if (!externalInput) tone(n, 0, 0.85, 1)
-    $("feedback").textContent = nameOf(n)
+    $("feedback").textContent = nameOf(n) + (song.estimated ? " · No estimate" : "")
     keys[n]?.animate([{ backgroundColor: "#81e0b5" }, { backgroundColor: "transparent" }], 420)
     return
   }
   if (!externalInput) {
-    pause()
+    if (!song.estimated) pause()
     tone(n, 0, 0.85, track)
   }
   const result = practice.play(n, $("octaves").checked)
-  if (result.type === "ignored") return
+  if (result.type === "ignored") {
+    if (song.estimated) toast(practice.complete ? "Bar complete · Choose Retry bar to play again" : nameOf(n) + " · Already matched")
+    return
+  }
+  if (result.type === "mismatch") {
+    toast(nameOf(n) + " · Different from the estimate. Try another note or use Hint.")
+    return
+  }
   if (result.type === "hit") toast("")
   else {
     const k = keys[n]
@@ -329,6 +338,7 @@ function guess(n, externalInput = false) {
   }
   draw(result)
   save()
+  if (song.estimated) toast(nameOf(n) + " · Matched", 750)
 }
 $("hint").onclick = () => {
   pause()
@@ -356,20 +366,22 @@ function select(b, continuous = false) {
   if (b < 0 || b >= total) return
   if (!continuous) pause()
   bar = b
+  events = practiceGroups(song, b, track)
   $("rule").textContent = song.estimated
-    ? (song.tracks[track].length ? "Play along by ear. Hide or show the estimated notes." : "Listen only · No reliable note estimate for this part.")
+    ? (events.length ? "Play the highlighted group on the piano. Match chord tones in any order. A different note keeps your progress." : "No estimated notes in this bar. Play freely or choose another bar.")
     : song.free
     ? "Play along by ear or loop a section. Add MIDI for scored practice."
     : "One wrong note restarts the bar. Notes you found stay visible."
   current = song.bars[b]
-  events = exercise(song, b, track)
-  practice = song.estimated ? null : new PracticeBar(events, saved(b, track, events))
+  practice = new PracticeBar(events, saved(b, track, events), { estimated: song.estimated })
   $("chart").hidden = !(song.estimated && reveal && song.harmony?.length)
   carried = []
-  for (const e of clip(song.tracks[track], current.start, current.end)) {
+  const fragments = clip(song.tracks[track], current.start, current.end)
+  const hasAttacks = fragments.some(e => !e.held)
+  for (const e of fragments) {
     if (!e.held) continue
     if (song.estimated) {
-      if (reveal) carried.push(e)
+      if (reveal && hasAttacks) carried.push(e)
       continue
     }
     const index = song.bars.findIndex((m) => m.end > e.attack)
@@ -747,6 +759,7 @@ function openSong(next, title, key, buffer = null, note = "") {
   showPlayer()
   song = next
   store = progressStore(key)
+  warned = false
   recording = buffer
   waveform = buffer && mono(buffer)
   stretched.clear()
@@ -845,7 +858,7 @@ $("source").onchange = async () => {
       disconnectMidi = listenToMidi(
         access,
         (n) => {
-          if ((!playing || song.free) && !document.querySelector("dialog[open]")) guess(n, true)
+          if ((!playing || song.free || song.estimated) && !document.querySelector("dialog[open]")) guess(n, true)
         },
         (count) => {
           $("sourceName").textContent = count ? "MIDI keyboard" : "Waiting for MIDI"
