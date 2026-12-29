@@ -1,7 +1,7 @@
 import { chartView } from "./harmony.js"
 import { setupImporter } from "./importer.js"
 import { PracticeBar } from "./practice.js"
-import { exercise, clip, practiceGroups } from "./timeline.js"
+import { exercise, clip, practiceGroups, rhythmTiles } from "./timeline.js"
 import { mono, estimatePitch } from "./audio.js"
 import { stretch } from "./stretch.js"
 import { progressStore } from "./storage.js"
@@ -80,33 +80,37 @@ let song, current, carried, track, bar, total, duration,
   events,
   practice,
   timer
-let slots = {},
+let rhythm, slots = {},
   keys = {},
   whiteCount,
-  keyboardRange
+  keyboardTrack
 function keyboard() {
-  const range = [...events.flatMap((e) => e[2]), ...carried.flatMap((e) => e.notes)]
-  let low = track === 2 || range.some((n) => n < 45) ? 33 : 45
-  let high = low === 33 && !range.some((n) => n > 72) ? 72 : 84
-  while (range.some((n) => n < low)) low -= 12
-  while (range.some((n) => n > high)) high += 12
-  if (keyboardRange === low + "-" + high) return
-  keyboardRange = low + "-" + high
+  // Keep the keyboard stable across bars, regardless of the hidden targets.
+  if (keyboardTrack === song.tracks[track]) return
+  keyboardTrack = song.tracks[track]
+  let low = 48, high = song.free ? 84 : 72
+  for (const e of song.tracks[track])
+    for (const n of e.notes) {
+      while (n < low) low = Math.max(21, low - 12)
+      while (n > high) high += 12
+    }
   slots = {}
   keys = {}
   $("keys").replaceChildren()
-  whiteCount = 3 + 7 * ((high - low - 3) / 12) // A through C plus complete octaves
+  whiteCount = 0
+  for (let n = low; n <= high; n++) if (pitches[n % 12].length === 1) whiteCount++
+  $("keys").parentElement.style.setProperty("--minHeight", whiteCount * 16 + "px")
   let w = 0
   for (let n = low; n <= high; n++) {
     const black = pitches[n % 12].length > 1,
       k = document.createElement("button")
-    slots[n] = ((w + (black ? 0 : 0.5)) * 100) / whiteCount
+    slots[n] = 100 - ((w + (black ? 0 : 0.5)) * 100) / whiteCount
     k.className = "key " + (black ? "black" : "white")
     k.ariaLabel = nameOf(n)
     k.title = nameOf(n)
     if (black) {
-      k.style.left = slots[n] - 30 / whiteCount + "%"
-      k.style.width = 60 / whiteCount + "%"
+      k.style.top = slots[n] - 32.5 / whiteCount + "%"
+      k.style.height = 65 / whiteCount + "%"
     } else w++
     k.onpointerdown = (e) => {
       if (e.button === 0) {
@@ -163,9 +167,9 @@ $("reveal").onclick = () => {
       $("playback").value = "original"
       solo("original")
     }
-    setupChart()
     playbackOptions()
   }
+  setupChart()
   select(bar)
 }
 function draw(fresh) {
@@ -181,89 +185,54 @@ function draw(fresh) {
   const { take: s, target } = practice
   const known = song.estimated && reveal ? events.map(e => e[2]) : practice.known
   const roll = $("roll")
-  let html = ""
+  const width = (at, len) => `left:${at * scale}%;width:${len * scale}%`
+  const time = target >= 0 ? events[target][0] : -1
+  const stripHeight = Math.max(68, 34 + rhythm.rows * 10)
+  roll.parentElement.style.setProperty("--rhythm", stripHeight + "px")
+  const step = Math.min(12, (stripHeight - 31) / Math.max(1, rhythm.rows))
+  let html = '<div class="rhythm" aria-label="Note timing">'
+  for (const tile of rhythm.tiles) {
+    const active = tile.at === time && (!tile.held || !rhythm.hasAttacks)
+    const kind = (tile.held ? " held" : "") + (active ? " active" : "")
+    html += `<span class="pulseTile${kind}" role="img"
+      aria-label="${tile.held ? "Held note" : "Note"} at ${tile.at.toFixed(3)} seconds for ${tile.length.toFixed(3)} seconds"
+      style="${width(tile.at, tile.length)};top:${24 + tile.row * step}px;height:${step - 2}px"></span>`
+  }
+  html += '</div><div class="pitchGrid">'
   for (const n in slots) {
-    let black = pitches[n % 12].length > 1,
-      width = (black ? 60 : 100) / whiteCount
-    html +=
-      '<div class="lane ' +
-      (black ? "shade" : "") +
-      '" style="width:' +
-      width +
-      "%;left:" +
-      (slots[n] - width / 2) +
-      '%"></div>'
+    const black = pitches[n % 12].length > 1
+    const height = (black ? 65 : 100) / whiteCount
+    html += `<div class="lane${black ? " shade" : ""}" style="top:${slots[n] - height/2}%;height:${height}%"></div>`
     keys[n].classList.toggle("hit", target >= 0 && s[target].includes(+n))
     keys[n].classList.remove("suggest")
   }
   if (target >= 0)
-    html +=
-      '<div class="activeZone" style="top:' +
-      events[target][0] * scale +
-      "%;height:" +
-      events[target][1] * scale +
-      '%"></div>'
+    html += `<div class="activeZone" style="${width(time, events[target][1])}"></div>`
+  function note(n, at, len, kind) {
+    const height = 56 / whiteCount
+    return `<div class="note ${kind}" style="${width(at, len)};top:${slots[n] - height/2}%;height:${height}%">${nameOf(n)}</div>`
+  }
+  for (const e of carried)
+    for (const n of e.notes) html += note(n, 0, e.end - current.start, "carry")
+  known.forEach((notes, i) => {
+    for (const n of notes) {
+      const state = !s[i].includes(n) ? "known" : fresh?.n === n && fresh.i === i ? "fresh" : ""
+      html += note(n, events[i][0], events[i][3][n], (i === target ? "current " : "") + state)
+    }
+  })
+  html += "</div>"
   current.beats.forEach((at, i) => {
     const end = current.beats[i + 1] ?? current.end
-    const now =
-      target >= 0 &&
-      current.start + events[target][0] >= at &&
-      current.start + events[target][0] < end
-    html +=
-      '<button class="beat ' +
-      (now ? "now" : "") +
-      '" style="top:' +
-      (at - current.start) * scale +
-      "%;height:" +
-      (end - at) * scale +
-      '%" data-beat="' +
-      i +
-      '" title="Listen to beat ' +
-      (i + 1) +
-      '">' +
-      (i + 1) +
-      "</button>"
+    const now = time >= 0 && current.start + time >= at && current.start + time < end
+    html += `<button class="beat${now ? " now" : ""}" style="${width(at - current.start, end - at)}"
+      data-beat="${i}" aria-label="Listen to beat ${i+1}">${i+1}</button>`
   })
-  for (const e of carried)
-    for (const n of e.notes)
-      html +=
-        '<div class="note carry" style="left:' +
-        (slots[n] - 38 / whiteCount) +
-        "%;width:" +
-        76 / whiteCount +
-        "%;top:0;height:" +
-        (e.end - current.start) * scale +
-        '%">' +
-        nameOf(n) +
-        "</div>"
-  for (let i = 0; i < events.length; i++)
-    for (let n of known[i]) {
-      let [start] = events[i],
-        width = 76 / whiteCount
-      if (known[i].some((m) => m !== n && Math.abs(slots[m] - slots[n]) < 3))
-        width = 47 / whiteCount
-      html +=
-        '<div class="note ' +
-        (i === target ? "current " : "") +
-        (!s[i].includes(n) ? "known " : fresh && n === fresh.n && i === fresh.i ? "fresh" : "") +
-        '" style="width:' +
-        width +
-        "%;left:" +
-        (slots[n] - width / 2) +
-        "%;top:calc(" +
-        start * scale +
-        "% + 4px);height:calc(" +
-        events[i][3][n] * scale +
-        '% - 8px)">' +
-        nameOf(n) +
-        "</div>"
-    }
   roll.innerHTML = html
   for (const e of carried) {
     if (!song.estimated || !e.label) continue
     const symbol = document.createElement("span")
     symbol.className = "symbol"
-    symbol.style.top = (e.end - current.start) * scale / 2 + "%"
+    symbol.style.cssText = width(0, e.end - current.start)
     symbol.textContent = e.label
     roll.append(symbol)
   }
@@ -271,7 +240,7 @@ function draw(fresh) {
     if (label && (!song.blind || reveal) && known[i].length === notes.length) {
       const el = document.createElement("span")
       el.className = "symbol"
-      el.style.top = (start + len / 2) * scale + "%"
+      el.style.cssText = width(start, len)
       el.textContent = label
       roll.append(el)
     }
@@ -307,7 +276,7 @@ function draw(fresh) {
     $("feedback").innerHTML =
       '<span class="dots">' +
       Array.from(
-        { length: of },
+        { length: of > 12 ? 0 : of },
         (_, i) => '<b class="' + (i < count ? "found" : "") + '"></b>',
       ).join("") +
       "</span>" +
@@ -379,16 +348,17 @@ function select(b, continuous = false) {
   bar = b
   events = practiceGroups(song, b, track)
   $("rule").textContent = song.estimated
-    ? (events.length ? "Play the highlighted group on the piano. Match chord tones in any order. A different note keeps your progress." : "No estimated notes in this bar. Play freely or choose another bar.")
+    ? (events.length ? "Each tile is one note. Stripes continue from the last bar. Play the orange group in any order, at your own pace." : "No estimated notes in this bar. Play freely or choose another bar.")
     : song.free
     ? "Play along by ear or loop a section. Add MIDI for scored practice."
-    : "One wrong note restarts the bar. Notes you found stay visible."
+    : "Play the orange group at your own pace. A wrong note restarts the bar. Notes you found stay visible."
   current = song.bars[b]
   practice = new PracticeBar(events, saved(b, track, events), { estimated: song.estimated })
   $("chart").hidden = !(song.estimated && reveal && song.harmony?.length)
   carried = []
   const fragments = clip(song.tracks[track], current.start, current.end)
   const hasAttacks = fragments.some(e => !e.held)
+  rhythm = { ...rhythmTiles(fragments, current.start), hasAttacks }
   for (const e of fragments) {
     if (!e.held) continue
     if (song.estimated) {
@@ -607,6 +577,7 @@ function pause() {
   gains = {}
   bus.disconnect()
   $("cursor").style.display = "none"
+  $("roll").classList.remove("running")
   quietUntil = performance.now() + 200
   $("play").innerHTML = icon("play")
   $("play").ariaLabel = $("play").title = "Play"
@@ -726,6 +697,10 @@ function play(beat = null, segment = null) {
     }
     if (song.free) spectrum()
     clock(off + dt)
+    if (!song.free) {
+      $("roll").classList.add("running")
+      $("roll").style.setProperty("--position", (off + dt - current.start) * 100 / (current.end - current.start) + "%")
+    }
     $("cursor").style.display = "block"
     $("cursor").style.left =
       ((bar - startBar + (off + dt - current.start) / (current.end - current.start)) * 100) /
@@ -793,7 +768,8 @@ function openSong(next, title, key, buffer = null, note = "") {
   $("bpm").previousElementSibling.hidden = !!song.free
   $("lines").hidden = !song.names
   $("lines").replaceChildren(...(song.names ?? []).map((name, i) => new Option(name, i)))
-  reveal = !song.blind && !!song.harmony?.length
+  reveal = false
+  $("roll").parentElement.classList.toggle("free", !!song.free)
   $("lines").value = String(track)
   setupChart()
   $("reveal").hidden = !song.estimated
@@ -812,7 +788,7 @@ function openSong(next, title, key, buffer = null, note = "") {
 }
 function setupChart() {
   $("chart").querySelector("output").textContent = ""
-  updateChart = chartView($("chart"), song.blind && !reveal ? [] : song.harmony ?? [], duration, event => {
+  updateChart = chartView($("chart"), reveal ? song.harmony ?? [] : [], duration, event => {
     select(song.bars.findIndex(m => m.end > event.start))
     play(null, event)
   })

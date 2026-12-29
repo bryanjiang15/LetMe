@@ -358,91 +358,98 @@ h1 {
   position: relative;
   user-select: none;
 }
+.instrument {
+  --rhythm: 68px;
+  --keyWidth: clamp(68px, 10vw, 112px);
+  display: grid;
+  grid-template-columns: var(--keyWidth) 1fr;
+  grid-template-rows: var(--rhythm) max(var(--minHeight, 0px), clamp(392px, 46vh, 580px));
+}
+.instrument.free { --rhythm: 0px }
+.instrument:not(.free)::before {
+  content: "Rhythm";
+  display: grid;
+  place-items: center;
+  color: #c6ccc9;
+  font-size: 12px;
+  font-weight: 650;
+  background: #151a1c;
+}
 #roll {
+  grid-area: 1 / 2 / 3 / 3;
   position: relative;
-  height: var(--grid);
-  background: #242729;
+  background: #25292b;
   isolation: isolate;
 }
-.lane {
-  position: absolute;
-  inset-block: 0;
-  border-right: 1px solid #ffffff08;
-}
-.shade {
-  background: #0b0d0f30;
-  border-inline: 1px solid #ffffff04;
-}
-.beat {
-  position: absolute;
-  left: 0;
-  justify-content: flex-start;
-  border-radius: 0;
-  width: 100%;
-  border-bottom: 1px solid #ffffff20;
-  color: #8d9395;
-  font-size: 12px;
-  font-weight: 600;
-  display: flex;
-  align-items: start;
-  padding: 10px 0 0 14px;
-  cursor: pointer;
-}
-.beat:active {
-  transform: none;
-}
-.beat:hover {
-  background: #ffffff06;
-}
-.beat.now {
-  color: #ffa687;
-}
-.beat.now:before {
+#roll.running::after {
   content: "";
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 3px;
-  background: var(--orange);
+  inset-block: 0;
+  left: var(--position);
+  width: 2px;
+  background: #ffe1b1;
+  box-shadow: 0 0 6px #ff8b45;
+  pointer-events: none;
 }
+.rhythm { height: var(--rhythm); background: #171c1e; border-bottom: 1px solid #ffffff20 }
+.pulseTile {
+  position: absolute;
+  background: #96c7c2;
+  border-radius: 4px;
+  border-right: 2px solid #171c1e;
+  min-width: 3px;
+}
+.pulseTile.held { background: repeating-linear-gradient(120deg,#65948e 0 4px,#334744 4px 7px) }
+.pulseTile.active { background: var(--orange) }
+.pitchGrid { position: absolute; inset: var(--rhythm) 0 0 }
+.lane { position: absolute; inset-inline: 0; border-bottom: 1px solid #ffffff0d }
+.shade { background: #0b0d0f38 }
+.beat {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 0;
+  border-left: 1px solid #ffffff24;
+  color: #bdc4c4;
+  font-size: 12px;
+  font-weight: 600;
+  align-items: start;
+  justify-content: start;
+  padding: 4px 0 0 7px;
+  cursor: pointer;
+}
+.beat:active { transform: none }
+.beat:hover { background: #ffffff08 }
+.beat.now { color: #ffa687 }
 .activeZone {
   position: absolute;
-  width: 100%;
-  background: linear-gradient(90deg, #ff642015, #ff642009);
-  pointer-events: none;
+  inset-block: 0;
+  background: #ff642014;
+  border-left: 2px solid #ff7735aa;
 }
 .note {
   position: absolute;
-  border-radius: 7px;
-  box-shadow:
-    inset 0 1px 0 #ffffff60,
-    inset 0 -3px 0 #136d5338,
-    0 2px 4px #0002;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: 7px;
-  font-size: 13px;
+  min-width: 3px;
+  border-radius: 4px;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  font-size: 10px;
   font-weight: 800;
-  background: linear-gradient(170deg, #94e8c3, #69d8ac);
+  background: #84e2bd;
   color: #154937;
-  pointer-events: none;
+  border-right: 1px solid #1b2525;
 }
 .symbol {
   position: absolute;
-  right: 1.5%;
-  transform: translateY(-50%);
+  bottom: 3px;
   color: #a5d8bf;
-  font-size: 14px;
+  background: #1b2424d9;
+  font-size: 12px;
   font-weight: 650;
+  text-align: center;
+  overflow: hidden;
   pointer-events: none;
-}
-@media (max-width: 760px) {
-  .symbol {
-    font-size: 11px;
-    right: 1%;
-  }
 }
 .note.fresh {
   animation: rise 0.22s ease-out;
@@ -462,44 +469,38 @@ h1 {
     0 0 18px #ff732426;
 }
 #keys {
+  grid-area: 2 / 1;
   position: relative;
   display: flex;
-  height: var(--piano);
+  flex-direction: column-reverse;
   background: #151716;
-  border-top: 3px solid #ff6435;
-  padding-bottom: 3px;
+  border-right: 2px solid #ff6435;
 }
 .key {
-  border-radius: 0 0 5px 5px;
+  border-radius: 0 3px 3px 0;
   touch-action: none;
-  align-items: flex-end;
   user-select: none;
   transform: none;
+  min-height: 0;
+  padding: 0;
 }
 .white {
   flex: 1;
-  background: linear-gradient(#dededb 0, #faf9f7 10%, #fff 75%, #f7f7f4 100%);
-  box-shadow:
-    inset 0 -5px 0 #d4d4d1,
-    inset 0 -6px 1px #efefec;
-  border-right: 1px solid #6e7170;
-  color: #878985;
-  padding-bottom: 14px;
-  font-size: 12px;
+  justify-content: flex-end;
+  padding-right: 7px;
+  background: linear-gradient(90deg,#dededb,#fff 65%,#eeefeb);
+  border-bottom: 1px solid #939693;
+  color: #515851;
+  font-size: 11px;
   font-weight: 650;
 }
 .black {
   position: absolute;
-  top: 0;
-  height: 61%;
+  left: 0;
+  width: 60%;
   z-index: 2;
-  background: linear-gradient(90deg, #101111, #303135 10%, #222326 90%, #0b0c0d);
-  border: 1px solid #111315;
-  border-top: 0;
-  box-shadow:
-    0 3px 4px #0005,
-    inset 0 -6px 0 #131416,
-    inset 0 -7px 0 #444547;
+  background: linear-gradient(#111,#353838 36%,#131515);
+  box-shadow: 2px 2px 3px #0006;
 }
 .white:hover,
 .white.pressed {
@@ -762,11 +763,10 @@ dialog .primary {
   }
   .note {
     font-size: 10px;
-    padding-bottom: 6px;
     border-radius: 4px;
   }
   .beat {
-    padding: 6px;
+    padding: 4px;
     font-size: 11px;
   }
   .under {
@@ -894,7 +894,7 @@ dialog .primary {
 }
 
 .note { min-height:4px; overflow:hidden }
-.note.carry { opacity:0.55; border-top:2px dashed white }
+.note.carry { opacity:0.55; border-left:2px dashed white }
 #lines { padding:8px; width:min(340px,100%); text-overflow:ellipsis; border:1px solid var(--line); border-radius:8px }
 #spectrum { width:100%; height:100%; display:block }
 @media (max-width:590px) {

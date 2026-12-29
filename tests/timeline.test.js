@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   clip,
+  rhythmTiles,
   makeGrid,
   editBeats,
   makeSong,
@@ -129,3 +130,20 @@ for (const speed of [0.5, 0.75, 1.25])
     const freq = ((crossings.length - 1) * sr) / (crossings.at(-1) - crossings[0])
     assert.ok(Math.abs(freq - 440) < 1.5, String(freq))
   })
+
+test("rhythm layout discloses timing and simultaneous note count without pitch", () => {
+  const notes = [
+    { start: 1, end: 1.25, notes: [55], held: true },
+    { start: 1, end: 1.5, notes: [60, 64], held: false },
+    { start: 1.25, end: 1.75, notes: [67], held: false },
+  ]
+  const layout = rhythmTiles(notes, 1)
+  assert.deepEqual(layout, { rows: 3, tiles: [
+    { at: 0, length: .25, held: true, row: 0 },
+    { at: 0, length: .5, held: false, row: 1 },
+    { at: 0, length: .5, held: false, row: 2 },
+    { at: .25, length: .5, held: false, row: 0 },
+  ] })
+  assert.deepEqual(rhythmTiles(notes.map(e => ({ ...e, notes: e.notes.map(n => 110 - n) })), 1), layout)
+  assert.deepEqual(rhythmTiles([], 0), { tiles: [], rows: 0 })
+})

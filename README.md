@@ -2,6 +2,12 @@
 
 Drop one **MP3 or WAV** into the local player. LetMe separates bass, vocals and accompaniment, then suggests notes and chord changes for ear training. No external transcription site, MIDI download or input folder is needed. A MIDI file still enables scored practice.
 
+## Reading a bar
+
+Read the rhythm strip from left to right. Each tile marks one note, with its width showing duration. Stacked tiles start together. Stripes show notes held from the previous bar. Tile height carries no pitch information. Tap a beat to hear it or play the bar to follow the moving line.
+
+Play the orange group at your own pace. Matching notes appear beside their piano keys. Timing is never graded. Audio estimates start hidden, including on reload. Use **Show notes** or **Show answers** to check your work. Free play without a score still shows the spectrum.
+
 ## Blind chord practice with ChatGPT
 
 1. Select **Copy prompt** on the opening screen. Open a ChatGPT chat that can analyze audio and create files. Paste the prompt and attach your MP3 or WAV. LetMe sends nothing automatically.
