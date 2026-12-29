@@ -40,7 +40,7 @@ export function localSong(result, stems, duration) {
 
 // Keep the analyzer's original 16-bit samples for storage. AudioBuffers
 // belong to the current page and cannot be structured-cloned by IndexedDB.
-export function restoreSong({ result, stems }, duration) {
+export function restoreSong({ result, stems, blind }, duration) {
   const buffers = {}
   for (const [role, pcm] of Object.entries(stems)) {
     const buffer = new AudioBuffer({ length: pcm.length, sampleRate: 14700, numberOfChannels: 1 })
@@ -48,7 +48,12 @@ export function restoreSong({ result, stems }, duration) {
     for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i] / 32768
     buffers[role] = buffer
   }
-  return localSong(result, buffers, duration)
+  const score = localSong(result, buffers, duration)
+  if (blind) {
+    score.blind = true
+    score.names[0] = "Chords · blind practice"
+  }
+  return score
 }
 
 export async function analyze(file, signal, progress) {

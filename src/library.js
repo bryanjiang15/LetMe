@@ -30,9 +30,10 @@ async function transaction(mode, run) {
 }
 
 export async function saveSong(file, analysis, duration) {
-  const id = await fingerprint(await file.arrayBuffer()) ?? crypto.randomUUID()
+  const hash = await fingerprint(await file.arrayBuffer()) ?? crypto.randomUUID()
+  const id = analysis.blind ? "blind-" + hash : hash
   return transaction("readwrite", (titles, songs) => {
-    titles.put({ id, name: file.name, duration, saved: Date.now() }, id)
+    titles.put({ id, name: file.name, blind: !!analysis.blind, duration, saved: Date.now() }, id)
     return songs.put({ file, analysis }, id)
   })
 }

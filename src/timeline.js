@@ -152,3 +152,19 @@ export function practiceGroups(song, index, track) {
     ? exercise(song, index, track, { includeHeld: true })
     : attacks
 }
+
+// Use time alone to pack the rhythm strip. No vertical position represents
+// pitch, even when a held note overlaps the next attack.
+export function rhythmTiles(fragments, start) {
+  const ends = []
+  const tiles = fragments.flatMap(e => e.notes.map(() => ({
+    at: e.start - start, length: e.end - e.start, held: e.held,
+  }))).sort((a, b) => a.at - b.at || Number(b.held) - Number(a.held) || b.length - a.length)
+  for (const tile of tiles) {
+    let row = ends.findIndex(end => end <= tile.at + 1e-9)
+    if (row === -1) row = ends.length
+    ends[row] = tile.at + tile.length
+    tile.row = row
+  }
+  return { tiles, rows: ends.length }
+}

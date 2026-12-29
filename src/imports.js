@@ -3,13 +3,17 @@
 export function classifyFiles(files) {
   const result = {}
   for (const file of files) {
-    const type = /\.midi?$/i.test(file.name) ? "midi" : /\.(mp3|wav)$/i.test(file.name) ? "audio" : null
-    if (!type) throw Error("Choose a .mid, .midi, .mp3 or .wav file. For a ZIP, extract the MIDI first.")
+    const type = /\.letme$/i.test(file.name) ? "lesson"
+      : /\.midi?$/i.test(file.name) ? "midi"
+      : /\.(mp3|wav)$/i.test(file.name) ? "audio" : null
+    if (!type) throw Error("Choose a .letme, .mid, .midi, .mp3 or .wav file. For a ZIP, extract the MIDI first.")
+    if ((type === "lesson" || result.lesson) && files.length > 1)
+      throw Error("Open one .letme lesson by itself. It already includes the recording.")
     if (result[type]) throw Error("Choose just one recording and one MIDI file at a time.")
     if (!file.size) throw Error(file.name + " is empty. Try downloading it again.")
     result[type] = file
   }
-  if (!result.audio && !result.midi) throw Error("Drop a MIDI, MP3 or WAV file here.")
+  if (!result.lesson && !result.audio && !result.midi) throw Error("Drop a MIDI, MP3 or WAV file here.")
   return result
 }
 
