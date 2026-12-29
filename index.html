@@ -162,6 +162,7 @@
       </section>
       <div class="row toolbar">
         <select id="lines" aria-label="Practice instrument" hidden></select>
+        <button id="editGrid" class="box" hidden>Edit bars</button>
         <button id="addMidi" class="box" hidden>Add MIDI</button>
         <div class="cluster">
           <button id="back" class="box" data-i="left" aria-label="Previous bar"></button>
@@ -206,6 +207,26 @@
       <p class="rule" id="pairNote" hidden></p>
       <p class="rule" id="rule">One wrong note restarts the bar. Notes you found stay visible.</p>
     </main>
+    <dialog id="gridDialog" aria-labelledby="gridTitle">
+      <form id="gridForm">
+        <div class="row">
+          <h2 id="gridTitle">Edit bars</h2>
+          <button type="button" class="square close" aria-label="Close" data-i="close"></button>
+        </div>
+        <label class="row">Time signature<select id="meter"></select></label>
+        <label class="row">Tempo<select id="factor">
+          <option value="0.5">½× · Half</option>
+          <option value="1">1× · Original</option>
+          <option value="2">2× · Double</option>
+        </select></label>
+        <label class="row">Pickup beats<input id="pickup" type="number" min="0" step="any" placeholder="Original" /></label>
+        <p>Use 0 for no pickup or leave blank for the original downbeat. Fractions like 0.5 work too.</p>
+        <output id="gridPreview" aria-live="polite"></output>
+        <p>Changes apply to the whole song. Audio and notes stay in place. Each grid keeps its own practice progress.</p>
+        <button id="applyGrid" class="primary">Apply grid</button>
+        <button type="button" class="box" id="resetGrid">Restore original bars</button>
+      </form>
+    </dialog>
     <dialog id="prefs">
       <div class="row">
         <h2>Settings</h2>

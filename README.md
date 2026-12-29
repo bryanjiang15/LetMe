@@ -2,6 +2,12 @@
 
 Drop one **MP3 or WAV** into the local player. LetMe separates bass, vocals and accompaniment, then suggests notes and chord changes for ear training. No external transcription site, MIDI download or input folder is needed. A MIDI file still enables scored practice.
 
+## Edit bars
+
+Open **Edit bars** for a song with a beat grid. Choose the time signature and enter the number of beats before bar 1. Use 0 for no pickup, a fraction such as 0.5 for a partial beat, or leave the field blank to retain the original first downbeat. The pickup must be shorter than a full bar. In 6/8, 9/8 and 12/8, one pulse is a dotted quarter, so these meters have two, three and four beats.
+
+The default tempo is unchanged. Half and double count the same recording at ½× and 2× the original pulse rate. Playback speed is separate. The new grid covers the whole song and keeps note and chord times fixed. Saved songs and MIDI files remember the selection where browser storage is available. Progress is separate per grid. **Restore original bars** brings back the original grid and its progress. Free play and recordings with no tempo retain their timed sections.
+
 ## Reading a bar
 
 Read the rhythm strip from left to right. Each tile marks one note, with its width showing duration. Stacked tiles start together. Stripes show notes held from the previous bar. Tile height carries no pitch information. Tap a beat to hear it or play the bar to follow the moving line.
