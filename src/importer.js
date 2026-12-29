@@ -274,7 +274,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
   function acceptFiles(list) {
     const files = [...list]
     if ($("upload").hidden) {
-      if ($("prefs").open) return
+      if (document.querySelector("dialog[open]")) return
       const addScore = files.length === 1 && /\.midi?$/i.test(files[0].name)
       open(addScore ? currentAudio : null)
     }
@@ -302,7 +302,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
     event.preventDefault()
     const files = droppedFiles(event.dataTransfer)
     if (files.length) return acceptFiles(files)
-    if ($("prefs").open) return
+    if (document.querySelector("dialog[open]")) return
     if ($("upload").hidden) open(null)
     $("message").classList.add("error")
     $("message").textContent = "Couldn’t read that drop. Choose a local MP3, WAV, MIDI or .letme file instead."
