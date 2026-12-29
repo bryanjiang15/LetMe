@@ -1,7 +1,8 @@
 import { chartView } from "./harmony.js"
 import { setupImporter } from "./importer.js"
 import { PracticeBar } from "./practice.js"
-import { exercise, clip, practiceGroups, rhythmTiles } from "./timeline.js"
+import { regroup } from "./grid.js"
+import { meters, exercise, clip, practiceGroups, rhythmTiles } from "./timeline.js"
 import { mono, estimatePitch } from "./audio.js"
 import { stretch } from "./stretch.js"
 import { progressStore } from "./storage.js"
@@ -138,7 +139,7 @@ function keyNames() {
           : ""
 }
 $("names").onchange = keyNames
-const id = (i = bar, t = track) => i + "-" + t
+const id = (i = bar, t = track) => (grid ? [grid.meter, grid.pickup ?? "auto", grid.factor].join(":") + ":" : "") + i + "-" + t
 let store
 function saved(i, t, groups) {
   const state = store.read(id(i, t))
@@ -373,7 +374,9 @@ function select(b, continuous = false) {
   }
   let signature = current.meter ?? "Free play"
   if (song.estimated) signature = current.bpm ? "4 pulses" : "By ear"
+  if (current.pickup) signature = "Pickup"
   if (current.tracked) signature = current.pickup ? "Pickup" : "Tracked beats"
+  if (grid) signature = grid.meter + (current.pickup ? " · Pickup" : "")
   $("signature").textContent = signature
   $("bpm").textContent = !current.bpm ? "Unscored" : (song.estimated ? "≈ " : "") + current.bpm + " BPM"
   keyboard()
@@ -382,7 +385,10 @@ function select(b, continuous = false) {
     " <span>/ " +
     (total - Number(!!song.bars[0].pickup)) +
     "</span>"
-  if (song.free || song.estimated) $("barNo").textContent = fmt(current.start) + " – " + fmt(current.end)
+  if (song.free || song.estimated) {
+    const stamp = grid || current.pickup ? preciseTime : fmt
+    $("barNo").textContent = stamp(current.start) + " – " + stamp(current.end)
+  }
   for (const k of ["prev", "back"]) $(k).disabled = !b
   for (const k of ["skip", "forward"]) $(k).disabled = b >= total - 1
   toast("")
@@ -392,6 +398,10 @@ function select(b, continuous = false) {
 }
 
 const fmt = (t) => Math.floor(t / 60) + ":" + String(Math.floor(t) % 60).padStart(2, "0")
+function preciseTime(t) {
+  const cs = Math.round(t * 100)
+  return fmt(cs / 100) + "." + String(cs % 100).padStart(2, "0")
+}
 function clock(t) {
   updateChart?.(t)
   $("time").innerHTML = fmt(t) + " <span>/ " + fmt(duration) + "</span>"
@@ -739,12 +749,76 @@ $("settings").onclick = () => {
 }
 all(".close").forEach(b => b.onclick = () => b.closest("dialog").close())
 
+let originalBars, grid
+const gridOptions = () => ({
+  meter: $("meter").value,
+  factor: Number($("factor").value),
+  pickup: $("pickup").value === "" ? null : $("pickup").valueAsNumber,
+})
+for (const meter of Object.keys(meters)) $("meter").add(new Option(meter, meter))
+
+function previewGrid() {
+  const options = gridOptions()
+  const preview = $("gridPreview")
+  try {
+    const bars = regroup(originalBars, options)
+    const first = bars.find(b => !b.pickup)
+    const count = meters[options.meter]
+    const unit = ["6/8", "9/8", "12/8"].includes(options.meter) ? " dotted-quarter" : ""
+    preview.textContent = first.bpm + " BPM · " + count + unit + " beats per bar · " +
+      (bars.length - Number(!!bars[0].pickup)) + " bars · First downbeat at " + first.start.toFixed(3) + " s"
+    preview.classList.remove("error")
+    $("applyGrid").disabled = false
+    return bars
+  } catch (error) {
+    preview.textContent = error.message
+    preview.classList.add("error")
+    $("applyGrid").disabled = true
+  }
+}
+$("editGrid").onclick = () => {
+  pause()
+  const first = originalBars.find(b => !b.pickup) ?? originalBars[0]
+  const inferred = first.meter ?? (first.tracked && first.beats.length + "/4")
+  $("meter").value = grid?.meter ?? (Object.hasOwn(meters, inferred) ? inferred : "4/4")
+  $("factor").value = grid?.factor ?? 1
+  $("pickup").value = grid?.pickup ?? ""
+  previewGrid()
+  $("gridDialog").showModal()
+}
+$("gridForm").oninput = previewGrid
+function applyGrid(options, bars) {
+  const time = current.start
+  grid = options
+  song.bars = bars
+  total = bars.length
+  stretched.clear()
+  const persisted = store.save("grid", options)
+  $("gridDialog").close()
+  select(bars.findIndex(b => b.end > time + 1e-7))
+  if (!persisted) toast("Grid changed for this session only")
+}
+$("gridForm").onsubmit = e => {
+  e.preventDefault()
+  const bars = previewGrid()
+  if (bars) applyGrid(gridOptions(), bars)
+}
+$("resetGrid").onclick = () => applyGrid(null, originalBars)
+
 function openSong(next, title, key, buffer = null, note = "") {
   pause()
   stopInput()
   showPlayer()
   song = next
   store = progressStore(key)
+  originalBars = song.bars
+  $("editGrid").hidden = !originalBars[0].bpm
+  grid = store.read("grid") ?? null
+  try {
+    song.bars = regroup(originalBars, grid)
+  } catch {
+    grid = null
+  }
   warned = false
   recording = buffer
   waveform = buffer && mono(buffer)
@@ -784,7 +858,7 @@ function openSong(next, title, key, buffer = null, note = "") {
   $("title").focus()
   const first = song.tracks[track][0]?.start ?? 0
   const initial = Math.max(0, song.bars.findIndex(m => m.end > first))
-  select(song.estimated && !initial && song.bars[0].pickup && total > 1 ? 1 : initial)
+  select(grid && song.bars[0].pickup ? 0 : song.estimated && !initial && song.bars[0].pickup && total > 1 ? 1 : initial)
 }
 function setupChart() {
   $("chart").querySelector("output").textContent = ""

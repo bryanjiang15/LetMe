@@ -1092,3 +1092,26 @@ html:not([data-local]) .localOnly, html[data-local] .staticOnly { display: none 
 #copyPrompt:hover { background: #163d33 }
 #promptText { width: 100%; margin-top: 8px; resize: vertical }
 #copyStatus:empty { display: none }
+
+.toolbar { flex-wrap: wrap }
+#gridForm select, #gridForm input {
+  width: 46%;
+  min-width: 0;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #dadbd4;
+  border-radius: 9px;
+  padding: 9px;
+  font-size: 14px;
+}
+#gridPreview {
+  display: block;
+  border-radius: 10px;
+  background: #e0f2ea;
+  color: #185540;
+  padding: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+#gridPreview.error { background: #ffe9db; color: #912e0a }
+#resetGrid { margin-top: 10px; width: 100% }
