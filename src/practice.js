@@ -1,19 +1,22 @@
 // A group starts with [offset, duration, MIDI pitches]. Timing units are opaque here.
 // Only the order of groups affects scoring. A chord can be built one note at a time.
 export class PracticeBar {
-  constructor(groups, saved, { estimated = false } = {}) {
+  constructor(groups, saved, { estimated = false, questionFor = null } = {}) {
     this.estimated = estimated
     this.groups = groups
+    this.questionFor = questionFor
     this.known = groups.map(() => [])
     this.retry()
     if (saved) this.restore(saved)
   }
 
   retry() {
+    this.pending = null
     this.take = this.groups.map(() => [])
   }
 
   get target() {
+    if (this.pending) return this.pending.index
     return this.groups.findIndex(([, , notes], i) => this.take[i].length < notes.length)
   }
 
@@ -28,7 +31,7 @@ export class PracticeBar {
 
   play(pitch, anyOctave = true) {
     const i = this.target
-    if (i < 0) return { type: "ignored" }
+    if (i < 0 || this.pending) return { type: "ignored" }
     const notes = this.groups[i][2]
     const match = notes.includes(pitch)
       ? pitch
@@ -43,14 +46,26 @@ export class PracticeBar {
     if (this.take[i].includes(match)) return { type: "ignored" }
     if (!this.known[i].includes(match)) this.known[i].push(match)
     this.take[i].push(match)
+    if (this.take[i].length === notes.length) this.ask(i)
     return { type: "hit", n: match, i }
   }
 
-  snapshot() {
-    return { known: this.known, take: this.take }
+  ask(index) {
+    const question = this.questionFor?.(this.groups[index])
+    if (question) this.pending = { ...question, index }
   }
 
-  restore({ known, take }) {
+  answer(name) {
+    if (!this.pending || name !== this.pending.answer) return false
+    this.pending = null
+    return true
+  }
+
+  snapshot() {
+    return { known: this.known, take: this.take, pending: this.pending?.index }
+  }
+
+  restore({ known, take, pending }) {
     // Reject stale or malformed progress before using it to draw notes.
     const valid = (list, allowed) =>
       Array.isArray(list) &&
@@ -65,5 +80,7 @@ export class PracticeBar {
     }
     this.known = known.map((group) => [...group])
     this.take = take.map((group) => [...group])
+    const last = this.target === -1 ? this.groups.length - 1 : this.target - 1
+    if (pending === last && last >= 0) this.ask(last)
   }
 }

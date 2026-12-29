@@ -1,3 +1,4 @@
+import { chordQuestion } from "./chordQuiz.js"
 import { chartView } from "./harmony.js"
 import { setupImporter } from "./importer.js"
 import { PracticeBar } from "./practice.js"
@@ -238,7 +239,7 @@ function draw(fresh) {
     roll.append(symbol)
   }
   events.forEach(([start, len, notes, , label], i) => {
-    if (label && (!song.blind || reveal) && known[i].length === notes.length) {
+    if (label && (reveal || (!song.blind && s[i].length === notes.length && practice.pending?.index !== i))) {
       const el = document.createElement("span")
       el.className = "symbol"
       el.style.cssText = width(start, len)
@@ -264,6 +265,16 @@ function draw(fresh) {
   $("feedback").classList.toggle("done", done && events.length > 0)
   $("hint").disabled = done
   $("next").style.display = done && events.length && bar < total - 1 ? "inline-flex" : "none"
+  if (practice.pending) {
+    $("hint").disabled = true
+    const resume = document.createElement("button")
+    resume.id = "nameChord"
+    resume.className = "box"
+    resume.textContent = "Name chord"
+    resume.onclick = askName
+    $("feedback").replaceChildren(resume)
+    return
+  }
   if (done)
     $("feedback").innerHTML = events.length
       ? icon("check") + "Bar complete"
@@ -287,7 +298,42 @@ function draw(fresh) {
       " notes"
   }
 }
+function askName() {
+  const question = practice.pending
+  if (!question || $("quiz").open) return
+  pause()
+  toast("")
+  $("quizStatus").textContent = ""
+  $("quizNotes").replaceChildren(...question.notes.map(n => {
+    const chip = document.createElement("span")
+    chip.textContent = nameOf(n)
+    return chip
+  }))
+  $("choices").replaceChildren(...question.options.map(name => {
+    const choice = document.createElement("button")
+    choice.textContent = name
+    choice.onclick = () => {
+      if (practice.pending !== question) return
+      if (!practice.answer(name)) {
+        choice.disabled = true
+        $("quizStatus").textContent = "Try another name. Your notes are still matched."
+        return
+      }
+      $("quiz").close()
+      draw()
+      save()
+      toast("Correct · " + name, 2000)
+    }
+    return choice
+  }))
+  $("quiz").showModal()
+}
+$("hearChord").onclick = () => {
+  for (const n of practice.pending.notes) tone(n, 0, 1.25, track)
+}
+
 function guess(n, externalInput = false) {
+  if (practice.pending) return askName()
   if (song.free || (song.estimated && !events.length)) {
     if (!externalInput) tone(n, 0, 0.85, 1)
     $("feedback").textContent = nameOf(n) + (song.estimated ? " · No estimate" : "")
@@ -319,6 +365,7 @@ function guess(n, externalInput = false) {
   }
   draw(result)
   save()
+  if (practice.pending) return askName()
   if (song.estimated) toast(nameOf(n) + " · Matched", 750)
 }
 $("hint").onclick = () => {
@@ -354,7 +401,7 @@ function select(b, continuous = false) {
     ? "Play along by ear or loop a section. Add MIDI for scored practice."
     : "Play the orange group at your own pace. A wrong note restarts the bar. Notes you found stay visible."
   current = song.bars[b]
-  practice = new PracticeBar(events, saved(b, track, events), { estimated: song.estimated })
+  practice = new PracticeBar(events, saved(b, track, events), { estimated: song.estimated, questionFor: chordQuestion })
   $("chart").hidden = !(song.estimated && reveal && song.harmony?.length)
   carried = []
   const fragments = clip(song.tracks[track], current.start, current.end)

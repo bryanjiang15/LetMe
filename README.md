@@ -2,6 +2,12 @@
 
 Drop one **MP3 or WAV** into the local player. LetMe separates bass, vocals and accompaniment, then suggests notes and chord changes for ear training. No external transcription site, MIDI download or input folder is needed. A MIDI file still enables scored practice.
 
+## Name each chord
+
+As soon as you match a chord, playback pauses. Choose its name from four options or use **Replay chord** to hear the matched notes. A wrong answer keeps your notes. The correct choice unlocks the next group, including when several chords share a bar. Close the question to review the bar and use **Name chord** to resume. Unanswered questions persist with saved practice progress.
+
+The quiz uses the chart label when available. For unlabeled MIDI chords it looks for an exact pitch-class match, prefers a root in the bass and uses slash notation for inversions. Equivalent pitch sets are excluded from the other choices. Single notes, dyads and unrecognized unlabeled groups continue without a quiz. Estimated labels can be inaccurate.
+
 ## Edit bars
 
 Open **Edit bars** for a song with a beat grid. Choose the time signature and enter the number of beats before bar 1. Use 0 for no pickup, a fraction such as 0.5 for a partial beat, or leave the field blank to retain the original first downbeat. The pickup must be shorter than a full bar. In 6/8, 9/8 and 12/8, one pulse is a dotted quarter, so these meters have two, three and four beats.

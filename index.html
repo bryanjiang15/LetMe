@@ -207,6 +207,17 @@
       <p class="rule" id="pairNote" hidden></p>
       <p class="rule" id="rule">One wrong note restarts the bar. Notes you found stay visible.</p>
     </main>
+    <dialog id="quiz" aria-labelledby="quizTitle">
+      <div class="row">
+        <h2 id="quizTitle">Name this chord</h2>
+        <button type="button" class="square close" aria-label="Back to bar" data-i="close"></button>
+      </div>
+      <p>Choose the name that fits these notes, lowest first.</p>
+      <div id="quizNotes"></div>
+      <button class="box" id="hearChord" data-i="play">Replay chord</button>
+      <div id="choices"></div>
+      <p id="quizStatus" role="status"></p>
+    </dialog>
     <dialog id="gridDialog" aria-labelledby="gridTitle">
       <form id="gridForm">
         <div class="row">

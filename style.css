@@ -1115,3 +1115,26 @@ html:not([data-local]) .localOnly, html[data-local] .staticOnly { display: none 
 }
 #gridPreview.error { background: #ffe9db; color: #912e0a }
 #resetGrid { margin-top: 10px; width: 100% }
+
+#quiz { width: min(440px, 94%) }
+#quizNotes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px }
+#quizNotes span {
+  padding: 8px 12px;
+  background: #ddf4e9;
+  color: #185540;
+  border-radius: 8px;
+  font-weight: 700;
+}
+#choices { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-top: 20px }
+#choices button {
+  border: 1px solid #d8dbd4;
+  background: white;
+  min-height: 54px;
+  padding: 8px;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+#choices button:hover { background: #fff1e9; border-color: var(--orange) }
+#choices button:disabled { color: #92351e; background: #ffe7de; text-decoration: line-through }
+#quizStatus { min-height: 1.5em; margin-bottom: 0; color: #953416 }
+#nameChord { background: #205948; color: white }
