@@ -165,7 +165,7 @@ $("reveal").onclick = () => {
   reveal = !reveal
   if (song.blind) {
     pause()
-    if (!reveal) {
+    if (!reveal && $("playback").value !== "isolated") {
       $("playback").value = "original"
       solo("original")
     }
@@ -760,6 +760,7 @@ let gains = {}, liveSources = [], noteTimer
 const stretched = new Map()
 
 function updateMix() {
+  updateLayerButton()
   for (const name of layers) {
     const input = level(name)
     input.nextElementSibling.value = input.value + "%"
@@ -1036,8 +1037,57 @@ function setupChart() {
     play(null, event)
   })
 }
+const layerButton = $("layerButton")
+function updateLayerButton() {
+  const ready = !!song.sources?.[track]
+  const chords = song.blind || song.names?.[track]?.startsWith("Chords ·")
+  layerButton.hidden = !(chords && (ready || song.prepareLayer))
+  layerButton.disabled = !!song.preparing
+  const active = ready && $("playback").value === "isolated"
+  layerButton.setAttribute("aria-pressed", String(active))
+  layerButton.textContent = song.preparing ? "Separating…" : ready
+    ? active ? "Back to original" : "Play without drums"
+    : song.canSeparate ? "Separate accompaniment" : "Add drum-free layer"
+}
+
+async function switchLayer(file) {
+  const currentSong = song
+  if (!song.sources[track]) {
+    if (!file && !song.canSeparate) return $("layerFile").click()
+    pause()
+    song.preparing = true
+    updateLayerButton()
+    try {
+      const buffer = await song.prepareLayer(file, msg => {
+        if (currentSong === song) toast(msg)
+      })
+      currentSong.sources[0] = buffer
+      delete currentSong.prepareLayer
+      if (song !== currentSong) return
+      playbackOptions()
+    } catch (error) {
+      if (song === currentSong) toast(error.message, 4500)
+      return
+    } finally {
+      currentSong.preparing = false
+      if (song === currentSong) updateLayerButton()
+    }
+  }
+  $("playback").value = $("playback").value === "isolated" ? "original" : "isolated"
+  solo($("playback").value)
+  if (!playing) play()
+}
+layerButton.onclick = () => switchLayer()
+$("layerFile").onchange = () => {
+  const file = $("layerFile").files[0]
+  $("layerFile").value = ""
+  if (file) switchLayer(file)
+}
+
 function playbackOptions() {
+  updateLayerButton()
   const isolated = !!song.sources?.[track]
+  $("isolated").textContent = song.names?.[track]?.startsWith("Chords ·") ? "Accompaniment + bass" : "Isolated audio"
   $("isolated").hidden = !isolated
   $("synth").hidden = !song.tracks[track].length
   const blind = song.blind && !reveal

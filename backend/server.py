@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 import numpy as np
 import soundfile as sf
-from engine import analyze, decode, load_model
+from engine import analyze, decode, load_model, separate
 from harmony import load_chords
 from rhythm import load_beats
 from scipy import signal
@@ -74,7 +74,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         host = self.headers.get("Host")
         if (
-            self.path != "/analyze"
+            self.path not in ("/analyze", "/accompaniment")
             or host not in HOSTS
             or self.headers.get("Origin") != "http://" + host
             or self.headers.get("Content-Type") != "application/octet-stream"
@@ -98,6 +98,17 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 audio = decode(data)
                 del data
+                if self.path == "/accompaniment":
+                    # Keep the lesson chart intact. Never mix drums or vocals back in.
+                    _, bass, other, _ = separate(
+                        self.server.model, audio, lambda msg: self.emit(status=msg)
+                    )
+                    layer = bass + other
+                    if np.std(layer) < 1e-5:
+                        raise ValueError("No audible accompaniment found.")
+                    self.emit(stem="chords", pcm=encode(layer))
+                    self.emit(result={})
+                    return
                 result, stems = analyze(
                     self.server.model, audio, lambda msg: self.emit(status=msg)
                 )

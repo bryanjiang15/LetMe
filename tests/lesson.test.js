@@ -86,3 +86,13 @@ test("reject ambiguous notes, impossible times and empty answers", () => {
   for (const data of [{ bpm: 0 }, { offset: -1 }, { duration: 20 }, { bpm: "120" }])
     assert.throws(() => lessonAnalysis({ ...chart, ...data }, 5), /Invalid LetMe/)
 })
+
+test("an optional drum-free layer stays separate from the original and chart", async () => {
+  const file = lesson(JSON.stringify({ ...chart, layerBytes: 4 }), "stemRIFFmix")
+  const parsed = await readLesson(file)
+  assert.equal(await parsed.audio.text(), "RIFFmix")
+  assert.equal(await parsed.layer.text(), "stem")
+  assert.deepEqual(lessonAnalysis(parsed.chart, 5), lessonAnalysis(chart, 5))
+  for (const layerBytes of [-1, 0.5, "1", 7, 8])
+    await assert.rejects(readLesson(lesson(JSON.stringify({ ...chart, layerBytes }))), /Invalid LetMe/)
+})

@@ -43,7 +43,36 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
 
   const blindNote = "Blind practice · Type a symbol for each chord. Show answers reveals the chart. Estimates may be inaccurate."
   const estimates = "Practice uses estimates. Check them against the isolated audio."
-  function startAnalysis(score, audio, key, status) {
+  async function layerPCM(file, duration) {
+    const source = await decode(file)
+    if (Math.abs(source.duration - duration) > 0.15)
+      throw Error("Choose a separated layer with the same start and duration as the recording.")
+    const offline = new OfflineAudioContext(1, Math.ceil(duration * 14700), 14700)
+    const player = offline.createBufferSource()
+    player.buffer = source
+    player.connect(offline.destination)
+    player.start()
+    const mono = (await offline.startRendering()).getChannelData(0)
+    return Int16Array.from(mono, x => Math.max(-1, Math.min(1, x)) * 32767)
+  }
+
+  function startAnalysis(score, audio, key, status, analysis) {
+    if (score.blind && !score.sources[0]) {
+      score.canSeparate = local
+      score.prepareLayer = async (file, progress) => {
+        request = new AbortController()
+        const { signal } = request
+        const pcm = file ? await layerPCM(file, audio.buffer.duration)
+          : (await analyze(audio.file, signal, progress, true)).stems.chords
+        if (signal.aborted || !pcm?.length) throw Error("Accompaniment unavailable.")
+        analysis.stems.chords = pcm
+        if (key) {
+          try { await saveSong(audio.file, analysis, audio.buffer.duration) }
+          catch { progress("Layer available for this session only.") }
+        }
+        return restoreSong(analysis, audio.buffer.duration).sources[0]
+      }
+    }
     start(score, title(audio), key, audio, status + " · " + (score.blind ? blindNote : estimates))
   }
 
@@ -59,7 +88,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
       if (signal.aborted) return
       const buffer = await decode(file)
       if (signal.aborted) return
-      startAnalysis(restoreSong(analysis, buffer.duration), { file, name: file.name, buffer }, "estimate-" + id, "Saved in this browser")
+      startAnalysis(restoreSong(analysis, buffer.duration), { file, name: file.name, buffer }, "estimate-" + id, "Saved in this browser", analysis)
     } catch {
       if (signal.aborted) return
       message.classList.add("error")
@@ -182,7 +211,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
         status = "Not saved. Check free space and browser storage permissions before refreshing."
       }
     }
-    if (!signal.aborted) startAnalysis(score, audio, key, status)
+    if (!signal.aborted) startAnalysis(score, audio, key, status, analysis)
   }
 
   $("analyze").onclick = async () => {
@@ -222,11 +251,15 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
       const { audio, midi, lesson } = classifyFiles(files)
       if (lesson) {
         message.textContent = "Opening blind practice…"
-        const { chart, audio: file } = await readLesson(lesson)
+        const { chart, audio: file, layer } = await readLesson(lesson)
         if (signal.aborted) return
         const buffer = await decode(file)
         if (signal.aborted) return
         const analysis = lessonAnalysis(chart, buffer.duration)
+        if (layer) {
+          analysis.stems.chords = await layerPCM(layer, buffer.duration)
+          if (signal.aborted) return
+        }
         await finishAnalysis(analysis, { name: file.name, file, buffer }, signal)
         return
       }

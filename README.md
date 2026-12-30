@@ -28,7 +28,13 @@ In note exercises, play the orange group at your own pace. Matching notes appear
 
 1. Select **Copy prompt** on the opening screen. Open a ChatGPT chat that can analyze audio and create files. Paste the prompt and attach your MP3 or WAV. LetMe sends nothing automatically.
 2. Download the returned **.letme** file and drop it into LetMe by itself. It contains your original recording and a timed practice chart. No additional transcription service, model download or MIDI is needed for lesson playback. This also works in the standalone player.
-3. Listen, experiment and enter the chord symbols. Unanswered chords stay hidden until you choose **Show answers**, which opens the chart, voicings and synth controls. **Hide answers** returns to the original audio.
+3. Listen, experiment and enter the chord symbols. Unanswered chords stay hidden until you choose **Show answers**, which opens the chart, voicings and synth controls. **Hide answers** keeps the isolated layer selected if you were listening to it.
+
+## Listen without drums
+
+In chord practice, **Play without drums** solos the separated accompaniment and bass. **Back to original** restores the recording. Both work during a loop or while typing a chord, without revealing the answers or scoring notes. The drum and vocal stems are excluded, although some sound can bleed through separation.
+
+A blind lesson can include this layer. If it doesn't, **Separate accompaniment** in the local app runs the separator on the embedded recording while keeping your chart. The standalone player offers **Add drum-free layer** for an aligned MP3 or WAV of the same length. Reopen the saved song to reuse the layer.
 
 The transcription and playable voicings are estimates. Lessons use a four-pulse practice grid or eight-second sections when tempo is unknown. Each target uses one key per pitch class.
 
