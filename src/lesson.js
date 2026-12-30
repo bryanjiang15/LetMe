@@ -6,7 +6,7 @@ Work from the entire recording, including the intro and ending. Preserve its exa
 
 Build a reviewed list named events. Each row is [start_seconds, chord_symbol, midi_notes, confidence]. Use actual numeric seconds, strictly increasing, beginning at 0. Each row lasts until the next row or the end of the recording. Use a concise symbol of at most 32 characters, with slash bass when justified. Give playable piano targets as 1–12 integer MIDI pitches from 21 to 108, one per distinct pitch class, ordered low to high. Put the intended bass lowest and include the defining thirds, sevenths and supported extensions. Use a single pitch for clear isolated bass. Confidence is 0–1. Use a score below 0.5 for uncertain estimates and ["No chord", [], 0] after the start time for rests or genuinely unresolved sections. No duplicate neighboring labels. Verify the symbols, pitches and alignment at multiple points including the last change. Never invent a chart when the recording is unavailable.
 
-Set source to the path of the uploaded audio, duration to its decoded length in seconds, bpm to the pulse rate (20–420) or None if unclear, and offset to the first downbeat in seconds (0 if unknown). Use this Python writer exactly. Keep intermediate files private. Check that the final file reopens and its audio is unchanged.
+Set source to the path of the uploaded audio, duration to its decoded length in seconds, bpm to the pulse rate (20–420) or None if unclear, and offset to the first downbeat in seconds (0 if unknown). If you can separate stems locally, export a synchronized MP3 of just accompaniment plus bass, excluding drums and vocals. Set layer_path to its path. Otherwise leave layer_path unset. Never substitute the original mix or synthesized notes. Use this Python writer exactly. Keep intermediate files private. Check that the final file reopens and its audio is unchanged.
 
 from pathlib import Path
 import json, gzip
@@ -24,15 +24,19 @@ for i,(t,label,notes,c) in enumerate(rows):
     assert all(21 <= n <= 108 for n in notes) and notes == sorted(notes)
     assert len(notes) == len({n%12 for n in notes})
 chart = dict(duration=float(duration), bpm=None if bpm is None else float(bpm), offset=float(offset), events=rows)
+layer = Path(layer_path).read_bytes() if globals().get("layer_path") else b""
+if layer:
+    assert len(layer) <= 32*1024**2
+    chart["layerBytes"] = len(layer)
 raw = json.dumps(chart, allow_nan=False, separators=(",",":")).encode()
 assert len(raw) <= 1024**2
 z = gzip.compress(raw, mtime=0)
 folder = Path("/mnt/data") if Path("/mnt/data").is_dir() else Path.cwd()
 out = folder / (src.stem + ".letme")
-out.write_bytes(b"LETME1\n" + len(z).to_bytes(4,"big") + z + audio)
+out.write_bytes(b"LETME1\n" + len(z).to_bytes(4,"big") + z + layer + audio)
 data = out.read_bytes()
 end = 11 + int.from_bytes(data[7:11],"big")
-assert data[:7] == b"LETME1\n" and json.loads(gzip.decompress(data[11:end])) == chart and data[end:] == audio
+assert data[:7] == b"LETME1\n" and json.loads(gzip.decompress(data[11:end])) == chart and data[end:end+len(layer)] == layer and data[end+len(layer):] == audio
 `
 
 const limit = 1024 * 1024
@@ -63,12 +67,15 @@ export async function readLesson(file) {
     if (new TextDecoder().decode(header.slice(0, 7)) !== "LETME1\n") throw invalid()
     const size = new DataView(header).getUint32(7)
     const end = 11 + size
-    if (!size || size > limit + 1024 || end >= file.size || file.size - end > 128 * limit)
-      throw invalid()
+    if (!size || size > limit + 1024 || end >= file.size) throw invalid()
     const chart = await readChart(file.slice(11, end))
-    const ext = await file.slice(end, end + 4).text() === "RIFF" ? ".wav" : ".mp3"
-    const audio = new File([file.slice(end)], file.name.replace(/\.letme$/i, ext))
-    return { chart, audio }
+    const bytes = chart.layerBytes ?? 0
+    const start = end + bytes
+    if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > 32 * limit ||
+        start >= file.size || file.size - start > 128 * limit) throw invalid()
+    const ext = await file.slice(start, start + 4).text() === "RIFF" ? ".wav" : ".mp3"
+    const audio = new File([file.slice(start)], file.name.replace(/\.letme$/i, ext))
+    return { chart, audio, layer: bytes ? file.slice(end, start) : null }
   } catch {
     // JSON parse errors may contain excerpts of the answer key.
     throw invalid()

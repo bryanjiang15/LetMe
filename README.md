@@ -6,7 +6,7 @@ Drop one **MP3 or WAV** into the local player. LetMe separates bass, vocals and 
 
 Listen and experiment on your instrument or the on-screen piano. In a chord exercise, playing notes never scores guesses. Select any numbered chord section or its rhythm tiles, type a symbol and press **Check** or Enter. You can answer in any order. Correct answers show their symbols and pitches on the roll.
 
-Type a prefix like `Gma` to browse matching symbols. Click a suggestion or use ↑ and ↓ then Enter to fill it in. Only submitting grades it. Try `/` after the chord for bass suggestions. Common spellings like `DMaj9`, `Dmaj9` and `DM9` are equivalent. Uppercase M and lowercase m mean major and minor.
+Type a prefix like `Gma` to browse matching symbols. Click or tap a suggestion to submit it immediately. Use ↑ and ↓ to highlight a suggestion and Enter to submit it. With nothing highlighted, Enter checks exactly what you typed. Try `/` after the chord for bass suggestions. Common spellings like `DMaj9`, `Dmaj9` and `DM9` are equivalent. Uppercase M and lowercase m mean major and minor.
 
 An incorrect guess highlights what you got right and unlocks **Hear chord alone**. This plays the target piano voicing without the recording. Try again as often as you like. Your last submission for each section is saved with bar progress. **Retry bar** clears the chord answers.
 
@@ -28,7 +28,13 @@ In note exercises, play the orange group at your own pace. Matching notes appear
 
 1. Select **Copy prompt** on the opening screen. Open a ChatGPT chat that can analyze audio and create files. Paste the prompt and attach your MP3 or WAV. LetMe sends nothing automatically.
 2. Download the returned **.letme** file and drop it into LetMe by itself. It contains your original recording and a timed practice chart. No additional transcription service, model download or MIDI is needed for lesson playback. This also works in the standalone player.
-3. Listen, experiment and enter the chord symbols. Unanswered chords stay hidden until you choose **Show answers**, which opens the chart, voicings and synth controls. **Hide answers** returns to the original audio.
+3. Listen, experiment and enter the chord symbols. Unanswered chords stay hidden until you choose **Show answers**, which opens the chart, voicings and synth controls. **Hide answers** keeps the isolated layer selected if you were listening to it.
+
+## Listen without drums
+
+In chord practice, **Play without drums** solos the separated accompaniment and bass. **Back to original** restores the recording. Both work during a loop or while typing a chord, without revealing the answers or scoring notes. The drum and vocal stems are excluded, although some sound can bleed through separation.
+
+A blind lesson can include this layer. If it doesn't, **Separate accompaniment** in the local app runs the separator on the embedded recording while keeping your chart. The standalone player offers **Add drum-free layer** for an aligned MP3 or WAV of the same length. Reopen the saved song to reuse the layer.
 
 The transcription and playable voicings are estimates. Lessons use a four-pulse practice grid or eight-second sections when tempo is unknown. Each target uses one key per pitch class.
 

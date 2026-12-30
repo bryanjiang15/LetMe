@@ -56,8 +56,8 @@ export function restoreSong({ result, stems, blind }, duration) {
   return score
 }
 
-export async function analyze(file, signal, progress) {
-  const response = await fetch("/analyze", {
+export async function analyze(file, signal, progress, accompanimentOnly = false) {
+  const response = await fetch(accompanimentOnly ? "/accompaniment" : "/analyze", {
     method: "POST", body: file, signal, credentials: "omit", mode: "same-origin",
     headers: { "Content-Type": "application/octet-stream" },
   })

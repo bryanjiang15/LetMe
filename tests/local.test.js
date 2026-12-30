@@ -142,3 +142,15 @@ test("held-only estimates are playable without adding attacks or targets in sile
   assert.deepEqual(practiceGroups(song, 0, 1), [])
   assert.deepEqual(practiceGroups({ ...song, estimated: false }, 1, 0), [])
 })
+
+test("separation-only requests retrieve accompaniment without a replacement chart", async t => {
+  const body = '{"stem":"chords","pcm":"AAABAA=="}\n{"result":{}}\n'
+  t.mock.method(globalThis, "fetch", async (path, options) => {
+    assert.equal(path, "/accompaniment")
+    assert.equal(options.mode, "same-origin")
+    return new Response(body)
+  })
+  const { stems, result } = await analyze(new Blob(), undefined, () => {}, true)
+  assert.deepEqual(stems.chords, new Int16Array([0, 1]))
+  assert.deepEqual(result, {})
+})

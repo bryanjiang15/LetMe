@@ -165,7 +165,7 @@ $("reveal").onclick = () => {
   reveal = !reveal
   if (song.blind) {
     pause()
-    if (!reveal) {
+    if (!reveal && $("playback").value !== "isolated") {
       $("playback").value = "original"
       solo("original")
     }
@@ -347,8 +347,8 @@ function closeEntry(refocus = false) {
 }
 function choose(symbol) {
   input.value = symbol
-  input.focus()
   updateSuggestions()
+  $("quiz").requestSubmit($("checkChord"))
 }
 function updateSuggestions() {
   highlighted = -1
@@ -372,9 +372,10 @@ input.oninput = updateSuggestions
 input.onkeydown = e => {
   if (e.isComposing) return
   const items = list.children
-  if (e.key === "Enter" && highlighted >= 0) {
+  if (e.key === "Enter") {
     e.preventDefault()
-    choose(items[highlighted].textContent)
+    if (!e.repeat) choose(highlighted >= 0 ? items[highlighted].textContent : input.value)
+    return
   }
   if (!items.length || !["ArrowDown", "ArrowUp"].includes(e.key)) return
   e.preventDefault()
@@ -488,7 +489,7 @@ $("hint").onclick = () => {
   toast("Try " + nameOf(note))
   setTimeout(() => k.classList.remove("suggest"), 1950)
 }
-const chordRule = "Try notes freely. Click a chord section to enter its symbol. Only Check scores your answer."
+const chordRule = "Try notes freely. Click a chord section, then press Enter, use Check or select a suggestion to submit."
 function restart(message) {
   closeEntry()
   practice.retry()
@@ -759,6 +760,7 @@ let gains = {}, liveSources = [], noteTimer
 const stretched = new Map()
 
 function updateMix() {
+  updateLayerButton()
   for (const name of layers) {
     const input = level(name)
     input.nextElementSibling.value = input.value + "%"
@@ -1035,8 +1037,57 @@ function setupChart() {
     play(null, event)
   })
 }
+const layerButton = $("layerButton")
+function updateLayerButton() {
+  const ready = !!song.sources?.[track]
+  const chords = song.blind || song.names?.[track]?.startsWith("Chords ·")
+  layerButton.hidden = !(chords && (ready || song.prepareLayer))
+  layerButton.disabled = !!song.preparing
+  const active = ready && $("playback").value === "isolated"
+  layerButton.setAttribute("aria-pressed", String(active))
+  layerButton.textContent = song.preparing ? "Separating…" : ready
+    ? active ? "Back to original" : "Play without drums"
+    : song.canSeparate ? "Separate accompaniment" : "Add drum-free layer"
+}
+
+async function switchLayer(file) {
+  const currentSong = song
+  if (!song.sources[track]) {
+    if (!file && !song.canSeparate) return $("layerFile").click()
+    pause()
+    song.preparing = true
+    updateLayerButton()
+    try {
+      const buffer = await song.prepareLayer(file, msg => {
+        if (currentSong === song) toast(msg)
+      })
+      currentSong.sources[0] = buffer
+      delete currentSong.prepareLayer
+      if (song !== currentSong) return
+      playbackOptions()
+    } catch (error) {
+      if (song === currentSong) toast(error.message, 4500)
+      return
+    } finally {
+      currentSong.preparing = false
+      if (song === currentSong) updateLayerButton()
+    }
+  }
+  $("playback").value = $("playback").value === "isolated" ? "original" : "isolated"
+  solo($("playback").value)
+  if (!playing) play()
+}
+layerButton.onclick = () => switchLayer()
+$("layerFile").onchange = () => {
+  const file = $("layerFile").files[0]
+  $("layerFile").value = ""
+  if (file) switchLayer(file)
+}
+
 function playbackOptions() {
+  updateLayerButton()
   const isolated = !!song.sources?.[track]
+  $("isolated").textContent = song.names?.[track]?.startsWith("Chords ·") ? "Accompaniment + bass" : "Isolated audio"
   $("isolated").hidden = !isolated
   $("synth").hidden = !song.tracks[track].length
   const blind = song.blind && !reveal
