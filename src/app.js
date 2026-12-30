@@ -347,8 +347,8 @@ function closeEntry(refocus = false) {
 }
 function choose(symbol) {
   input.value = symbol
-  input.focus()
   updateSuggestions()
+  $("quiz").requestSubmit($("checkChord"))
 }
 function updateSuggestions() {
   highlighted = -1
@@ -372,9 +372,10 @@ input.oninput = updateSuggestions
 input.onkeydown = e => {
   if (e.isComposing) return
   const items = list.children
-  if (e.key === "Enter" && highlighted >= 0) {
+  if (e.key === "Enter") {
     e.preventDefault()
-    choose(items[highlighted].textContent)
+    if (!e.repeat) choose(highlighted >= 0 ? items[highlighted].textContent : input.value)
+    return
   }
   if (!items.length || !["ArrowDown", "ArrowUp"].includes(e.key)) return
   e.preventDefault()
@@ -488,7 +489,7 @@ $("hint").onclick = () => {
   toast("Try " + nameOf(note))
   setTimeout(() => k.classList.remove("suggest"), 1950)
 }
-const chordRule = "Try notes freely. Click a chord section to enter its symbol. Only Check scores your answer."
+const chordRule = "Try notes freely. Click a chord section, then press Enter, use Check or select a suggestion to submit."
 function restart(message) {
   closeEntry()
   practice.retry()

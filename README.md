@@ -6,7 +6,7 @@ Drop one **MP3 or WAV** into the local player. LetMe separates bass, vocals and 
 
 Listen and experiment on your instrument or the on-screen piano. In a chord exercise, playing notes never scores guesses. Select any numbered chord section or its rhythm tiles, type a symbol and press **Check** or Enter. You can answer in any order. Correct answers show their symbols and pitches on the roll.
 
-Type a prefix like `Gma` to browse matching symbols. Click a suggestion or use ↑ and ↓ then Enter to fill it in. Only submitting grades it. Try `/` after the chord for bass suggestions. Common spellings like `DMaj9`, `Dmaj9` and `DM9` are equivalent. Uppercase M and lowercase m mean major and minor.
+Type a prefix like `Gma` to browse matching symbols. Click or tap a suggestion to submit it immediately. Use ↑ and ↓ to highlight a suggestion and Enter to submit it. With nothing highlighted, Enter checks exactly what you typed. Try `/` after the chord for bass suggestions. Common spellings like `DMaj9`, `Dmaj9` and `DM9` are equivalent. Uppercase M and lowercase m mean major and minor.
 
 An incorrect guess highlights what you got right and unlocks **Hear chord alone**. This plays the target piano voicing without the recording. Try again as often as you like. Your last submission for each section is saved with bar progress. **Retry bar** clears the chord answers.
 
