@@ -1,4 +1,4 @@
-import { chordQuestion } from "./chordQuiz.js"
+import { chordQuestion, checkSymbol, suggestions } from "./chordQuiz.js"
 import { chartView } from "./harmony.js"
 import { setupImporter } from "./importer.js"
 import { PracticeBar } from "./practice.js"
@@ -179,12 +179,14 @@ function draw(fresh) {
     $("feedback").textContent = "Play along"
     $("feedback").classList.remove("done")
     $("next").style.display = "none"
+    $("roll").classList.remove("hasChords")
     $("roll").innerHTML = '<canvas id="spectrum" aria-label="Live frequency spectrum"></canvas>'
     spectrum()
     return
   }
   const scale = 100 / (current.end - current.start)
-  const { take: s, target } = practice
+  const { take: s } = practice
+  const target = editing >= 0 ? editing : practice.target
   const known = song.estimated && reveal ? events.map(e => e[2]) : practice.known
   const roll = $("roll")
   const width = (at, len) => `left:${at * scale}%;width:${len * scale}%`
@@ -192,6 +194,7 @@ function draw(fresh) {
   const stripHeight = Math.max(68, 34 + rhythm.rows * 10)
   roll.parentElement.style.setProperty("--rhythm", stripHeight + "px")
   const step = Math.min(12, (stripHeight - 31) / Math.max(1, rhythm.rows))
+  roll.classList.toggle("hasChords", practice.hasChords)
   let html = '<div class="rhythm" aria-label="Note timing">'
   for (const tile of rhythm.tiles) {
     const active = tile.at === time && (!tile.held || !rhythm.hasAttacks)
@@ -238,8 +241,29 @@ function draw(fresh) {
     symbol.textContent = e.label
     roll.append(symbol)
   }
+  let number = 0
   events.forEach(([start, len, notes, , label], i) => {
-    if (label && (reveal || (!song.blind && s[i].length === notes.length && practice.pending?.index !== i))) {
+    const question = practice.questions[i]
+    const solved = s[i].length === notes.length
+    if (question) {
+      const button = document.createElement("button")
+      button.dataset.chord = i
+      number++
+      const span = Math.min(len, (events[i+1]?.[0] ?? Infinity) - start)
+      button.style.cssText = width(start, span)
+      button.className = "chordSlot"
+      button.classList.toggle("solved", solved)
+      button.classList.toggle("selected", i === editing)
+      button.setAttribute("aria-expanded", String(i === editing))
+      button.setAttribute("aria-controls", "quiz")
+      const shown = solved || reveal
+      button.textContent = shown ? question.answer : span * scale * roll.clientWidth < 8500 ? String(number) : "+ Chord " + number
+      button.ariaLabel = solved ? "Solved " + question.answer : "Name chord " + number
+      button.title = button.ariaLabel
+      button.disabled = solved
+      button.onclick = () => openEntry(i)
+      roll.append(button)
+    } else if (label && (reveal || (!song.blind && solved))) {
       const el = document.createElement("span")
       el.className = "symbol"
       el.style.cssText = width(start, len)
@@ -265,14 +289,24 @@ function draw(fresh) {
   $("feedback").classList.toggle("done", done && events.length > 0)
   $("hint").disabled = done
   $("next").style.display = done && events.length && bar < total - 1 ? "inline-flex" : "none"
-  if (practice.pending) {
-    $("hint").disabled = true
-    const resume = document.createElement("button")
-    resume.id = "nameChord"
-    resume.className = "box"
-    resume.textContent = "Name chord"
-    resume.onclick = askName
-    $("feedback").replaceChildren(resume)
+  $("hint").hidden = practice.exploring || !events.length
+  if (practice.exploring && !done) {
+    if (practice.questions[target]) {
+      const count = practice.questions.filter(Boolean).length
+      const solved = practice.questions.filter((q,i) => q && s[i].length).length
+      $("feedback").textContent = solved + " of " + count + (count === 1 ? " chord" : " chords")
+    } else {
+      const startNotes = document.createElement("button")
+      startNotes.id = "practiceNotes"
+      startNotes.className = "box"
+      startNotes.textContent = "Practice notes"
+      startNotes.onclick = () => {
+        practice.exploring = false
+        $("rule").textContent = "Play the remaining orange notes in order. Your chord answers are saved."
+        draw()
+      }
+      $("feedback").replaceChildren(startNotes)
+    }
     return
   }
   if (done)
@@ -298,42 +332,117 @@ function draw(fresh) {
       " notes"
   }
 }
-function askName() {
-  const question = practice.pending
-  if (!question || $("quiz").open) return
+let editing = -1, highlighted = -1
+const input = $("chordInput"), list = $("choices")
+function closeEntry(refocus = false) {
+  const previous = editing
+  editing = -1
+  $("quiz").hidden = true
+  input.setAttribute("aria-expanded", "false")
+  input.removeAttribute("aria-activedescendant")
+  if (refocus) {
+    draw()
+    document.querySelector(`[data-chord="${previous}"]`)?.focus()
+  }
+}
+function choose(symbol) {
+  input.value = symbol
+  input.focus()
+  updateSuggestions()
+}
+function updateSuggestions() {
+  highlighted = -1
+  input.removeAttribute("aria-activedescendant")
+  const options = suggestions(input.value)
+  list.replaceChildren(...options.map((symbol, i) => {
+    const item = document.createElement("div")
+    item.id = "option-" + i
+    item.setAttribute("role", "option")
+    item.setAttribute("aria-selected", "false")
+    item.textContent = symbol
+    item.onmousedown = e => e.preventDefault()
+    item.onclick = () => choose(symbol)
+    return item
+  }))
+  list.scrollTop = 0
+  list.hidden = !options.length
+  input.setAttribute("aria-expanded", String(!!options.length))
+}
+input.oninput = updateSuggestions
+input.onkeydown = e => {
+  if (e.isComposing) return
+  const items = list.children
+  if (e.key === "Enter" && highlighted >= 0) {
+    e.preventDefault()
+    choose(items[highlighted].textContent)
+  }
+  if (!items.length || !["ArrowDown", "ArrowUp"].includes(e.key)) return
+  e.preventDefault()
+  items[highlighted]?.setAttribute("aria-selected", "false")
+  highlighted = e.key === "ArrowDown" ? (highlighted + 1) % items.length
+    : (highlighted <= 0 ? items.length : highlighted) - 1
+  const item = items[highlighted]
+  item.setAttribute("aria-selected", "true")
+  input.setAttribute("aria-activedescendant", item.id)
+  item.scrollIntoView({ block: "nearest" })
+}
+$("closeEntry").onclick = () => closeEntry(true)
+$("quiz").onkeydown = e => {
+  if (e.key === "Escape") closeEntry(true)
+}
+function feedback(name, result) {
+  return name + " · " + result.message
+}
+function openEntry(i) {
+  const q = practice.questions[i]
+  if (!q || practice.take[i].length) return
   pause()
   toast("")
-  $("quizStatus").textContent = ""
-  $("quizNotes").replaceChildren(...question.notes.map(n => {
-    const chip = document.createElement("span")
-    chip.textContent = nameOf(n)
-    return chip
-  }))
-  $("choices").replaceChildren(...question.options.map(name => {
-    const choice = document.createElement("button")
-    choice.textContent = name
-    choice.onclick = () => {
-      if (practice.pending !== question) return
-      if (!practice.answer(name)) {
-        choice.disabled = true
-        $("quizStatus").textContent = "Try another name. Your notes are still matched."
-        return
-      }
-      $("quiz").close()
-      draw()
-      save()
-      toast("Correct · " + name, 2000)
-    }
-    return choice
-  }))
-  $("quiz").showModal()
+  editing = i
+  draw()
+  $("quiz").hidden = false
+  $("quizTitle").textContent = "Chord " + practice.questions.slice(0, i + 1).filter(Boolean).length
+  input.value = practice.attempts[i]
+  $("quizStatus").textContent = input.value ? feedback(input.value, checkSymbol(input.value, q.answer)) : ""
+  $("hearChord").hidden = !input.value
+  updateSuggestions()
+  input.focus()
+  input.select()
+}
+$("quiz").onsubmit = e => {
+  e.preventDefault()
+  const i = editing
+  const name = input.value.trim()
+  if (!name || i < 0) return
+  const result = practice.answer(i, name)
+  if (!result) return
+  save()
+  if (!result.correct) {
+    $("quizStatus").textContent = feedback(name, result)
+    $("hearChord").hidden = false
+    input.focus()
+    input.select()
+    return
+  }
+  closeEntry()
+  draw()
+  toast("Correct · " + practice.questions[i].answer)
+  const next = document.querySelector(`[data-chord="${practice.target}"]`)
+  const fallback = $("next").offsetWidth ? $("next") : $("retry")
+  const focus = next ?? $("practiceNotes") ?? fallback
+  focus.focus({ preventScroll: true })
 }
 $("hearChord").onclick = () => {
-  for (const n of practice.pending.notes) tone(n, 0, 1.25, track)
+  pause()
+  for (const n of practice.questions[editing].notes) tone(n, 0, 1.25, track)
 }
 
 function guess(n, externalInput = false) {
-  if (practice.pending) return askName()
+  if (practice.exploring) {
+    if (!externalInput || disconnectMidi) tone(n, 0, 0.85, track)
+    keys[n]?.animate([{ backgroundColor: "#81e0b5" }, { backgroundColor: "transparent" }], 420)
+    return
+  }
   if (song.free || (song.estimated && !events.length)) {
     if (!externalInput) tone(n, 0, 0.85, 1)
     $("feedback").textContent = nameOf(n) + (song.estimated ? " · No estimate" : "")
@@ -365,7 +474,6 @@ function guess(n, externalInput = false) {
   }
   draw(result)
   save()
-  if (practice.pending) return askName()
   if (song.estimated) toast(nameOf(n) + " · Matched", 750)
 }
 $("hint").onclick = () => {
@@ -380,8 +488,11 @@ $("hint").onclick = () => {
   toast("Try " + nameOf(note))
   setTimeout(() => k.classList.remove("suggest"), 1950)
 }
+const chordRule = "Try notes freely. Click a chord section to enter its symbol. Only Check scores your answer."
 function restart(message) {
+  closeEntry()
   practice.retry()
+  if (practice.exploring) $("rule").textContent = chordRule
   save()
   draw()
   toast(message, 1850)
@@ -393,6 +504,7 @@ $("retry").onclick = () => {
 function select(b, continuous = false) {
   if (b < 0 || b >= total) return
   if (!continuous) pause()
+  closeEntry()
   bar = b
   events = practiceGroups(song, b, track)
   $("rule").textContent = song.estimated
@@ -402,6 +514,7 @@ function select(b, continuous = false) {
     : "Play the orange group at your own pace. A wrong note restarts the bar. Notes you found stay visible."
   current = song.bars[b]
   practice = new PracticeBar(events, saved(b, track, events), { estimated: song.estimated, questionFor: chordQuestion })
+  if (practice.exploring) $("rule").textContent = chordRule
   $("chart").hidden = !(song.estimated && reveal && song.harmony?.length)
   carried = []
   const fragments = clip(song.tracks[track], current.start, current.end)
@@ -415,7 +528,7 @@ function select(b, continuous = false) {
     }
     const index = song.bars.findIndex((m) => m.end > e.attack)
     const groups = exercise(song, index, track)
-    const found = new PracticeBar(groups, saved(index, track, groups)).known
+    const found = new PracticeBar(groups, saved(index, track, groups), { questionFor: chordQuestion }).known
     const j = groups.findIndex((g) => g[0] === e.attack - song.bars[index].start)
     carried.push({ ...e, notes: e.notes.filter((n) => found[j]?.includes(n)) })
   }
@@ -770,6 +883,14 @@ function play(beat = null, segment = null) {
 $("play").onclick = () => (playing ? pause() : play())
 $("roll").onclick = (e) => {
   if (e.target.dataset.beat == null) return
+  // The rhythm tiles also open the editor. Keep beat numbers and pitch lanes for listening.
+  const rect = $("roll").getBoundingClientRect()
+  const y = e.clientY - rect.top
+  if (e.detail && practice.exploring && y >= 23 && y < document.querySelector(".rhythm").offsetHeight) {
+    const time = (e.clientX - rect.left) / rect.width * (current.end - current.start)
+    const i = events.findLastIndex(([start, len]) => time >= start && time < start + len)
+    if (practice.questions[i] && !practice.take[i].length) return openEntry(i)
+  }
   const beat = +e.target.dataset.beat
   play(beat)
 }
@@ -971,7 +1092,7 @@ $("source").onchange = async () => {
       disconnectMidi = listenToMidi(
         access,
         (n) => {
-          if ((!playing || song.free || song.estimated) && !document.querySelector("dialog[open]")) guess(n, true)
+          if ((!playing || practice.exploring || song.free || song.estimated) && !document.querySelector("dialog[open]")) guess(n, true)
         },
         (count) => {
           $("sourceName").textContent = count ? "MIDI keyboard" : "Waiting for MIDI"
