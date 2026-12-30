@@ -1116,25 +1116,84 @@ html:not([data-local]) .localOnly, html[data-local] .staticOnly { display: none 
 #gridPreview.error { background: #ffe9db; color: #912e0a }
 #resetGrid { margin-top: 10px; width: 100% }
 
-#quiz { width: min(440px, 94%) }
-#quizNotes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px }
-#quizNotes span {
-  padding: 8px 12px;
-  background: #ddf4e9;
-  color: #185540;
-  border-radius: 8px;
+.chordSlot {
+  position: absolute;
+  top: var(--rhythm);
+  height: 44px;
+  padding: 0 4px;
+  border: 2px solid #22282a;
+  background: #354347;
+  color: #e1f4ee;
+  overflow: hidden;
+  font-size: 14px;
   font-weight: 700;
 }
-#choices { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-top: 20px }
-#choices button {
-  border: 1px solid #d8dbd4;
+.chordSlot:hover, .chordSlot.selected {
+  background: #ffe7dc;
+  color: #833312;
+  border-color: #ff845a;
+}
+.chordSlot:focus-visible { outline-offset: -4px }
+.chordSlot.solved { background: #b2efd5; color: #164c37; opacity: 1 }
+.hasChords .pitchGrid { top: calc(var(--rhythm) + 44px) }
+.instrument:has(.hasChords) #keys { margin-top: 44px }
+#quiz {
   background: white;
-  min-height: 54px;
-  padding: 8px;
+  border: 1px solid #d7ded9;
+  border-radius: 15px;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 3px 8px #21352d08;
+}
+.entryRow, #entryResult { display: flex; align-items: center; gap: 10px }
+#quizTitle { font-weight: 700; white-space: nowrap }
+#chordInput {
+  flex: 1;
+  border-radius: 9px;
+  padding: 9px 12px;
+  min-width: 0;
+  background: #fafbf9;
+  border: 1px solid #b0bcb4;
   font-size: 18px;
+  font-weight: 600;
+}
+#checkChord { background: #185540; color: white; padding: 0 22px; height: 44px }
+#checkChord:hover { background: #123e30 }
+#entryResult { flex-wrap: wrap; justify-content: space-between }
+#quizStatus:not(:empty), #hearChord { margin-top: 10px }
+#quizStatus { overflow-wrap: anywhere; color: #2d493e; font-weight: 600; font-size: 14px }
+#choices {
+  max-height: 100px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#choices [role="option"] {
+  display: grid;
+  place-items: center;
+  background: #f2f4ef;
+  border: 1px solid #e0e5df;
+  border-radius: 8px;
+  min-width: 46px;
+  min-height: 42px;
+  padding: 0 12px;
+  font-weight: 650;
+  cursor: pointer;
   overflow-wrap: anywhere;
 }
-#choices button:hover { background: #fff1e9; border-color: var(--orange) }
-#choices button:disabled { color: #92351e; background: #ffe7de; text-decoration: line-through }
-#quizStatus { min-height: 1.5em; margin-bottom: 0; color: #953416 }
-#nameChord { background: #205948; color: white }
+#choices [role="option"]:hover, #choices [aria-selected="true"] {
+  background: #ffe7dc;
+  border-color: #ff845a;
+  color: #833312;
+}
+#entryHelp { display: block; margin-top: 9px; color: #59615c }
+@media (max-width: 600px) {
+  #quiz { padding: 12px }
+  .entryRow { gap: 6px }
+  #quizTitle, .chordSlot { font-size: 12px }
+  #checkChord { padding: 0 10px }
+  #chordInput { font-size: 16px; padding: 10px 7px }
+}

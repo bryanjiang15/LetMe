@@ -4,9 +4,13 @@ Drop one **MP3 or WAV** into the local player. LetMe separates bass, vocals and 
 
 ## Name each chord
 
-As soon as you match a chord, playback pauses. Choose its name from four options or use **Replay chord** to hear the matched notes. A wrong answer keeps your notes. The correct choice unlocks the next group, including when several chords share a bar. Close the question to review the bar and use **Name chord** to resume. Unanswered questions persist with saved practice progress.
+Listen and experiment on your instrument or the on-screen piano. In a chord exercise, playing notes never scores guesses. Select any numbered chord section or its rhythm tiles, type a symbol and press **Check** or Enter. You can answer in any order. Correct answers show their symbols and pitches on the roll.
 
-The quiz uses the chart label when available. For unlabeled MIDI chords it looks for an exact pitch-class match, prefers a root in the bass and uses slash notation for inversions. Equivalent pitch sets are excluded from the other choices. Single notes, dyads and unrecognized unlabeled groups continue without a quiz. Estimated labels can be inaccurate.
+Type a prefix like `Gma` to browse matching symbols. Click a suggestion or use ↑ and ↓ then Enter to fill it in. Only submitting grades it. Try `/` after the chord for bass suggestions. Common spellings like `DMaj9`, `Dmaj9` and `DM9` are equivalent. Uppercase M and lowercase m mean major and minor.
+
+An incorrect guess highlights what you got right and unlocks **Hear chord alone**. This plays the target piano voicing without the recording. Try again as often as you like. Your last submission for each section is saved with bar progress. **Retry bar** clears the chord answers.
+
+The chart symbol takes precedence, including its slash bass. For unlabeled MIDI groups, LetMe uses an exact pitch-class match, preferring a root in the bass. Ambiguous voicings and estimated charts can have other interpretations. Suggestions come from a fixed vocabulary independent of the target. You can also type symbols outside that list. Single notes, unlabeled dyads and unidentified groups keep their pitch exercise. In mixed bars, choose **Practice notes** after naming all the chords.
 
 ## Edit bars
 
@@ -18,15 +22,15 @@ The default tempo is unchanged. Half and double count the same recording at ½×
 
 Read the rhythm strip from left to right. Each tile marks one note, with its width showing duration. Stacked tiles start together. Stripes show notes held from the previous bar. Tile height carries no pitch information. Tap a beat to hear it or play the bar to follow the moving line.
 
-Play the orange group at your own pace. Matching notes appear beside their piano keys. Timing is never graded. Audio estimates start hidden, including on reload. Use **Show notes** or **Show answers** to check your work. Free play without a score still shows the spectrum.
+In note exercises, play the orange group at your own pace. Matching notes appear beside their piano keys. Timing is never graded. Use **Show notes** or **Show answers** to check estimates. Free play without a score still shows the spectrum.
 
 ## Blind chord practice with ChatGPT
 
 1. Select **Copy prompt** on the opening screen. Open a ChatGPT chat that can analyze audio and create files. Paste the prompt and attach your MP3 or WAV. LetMe sends nothing automatically.
 2. Download the returned **.letme** file and drop it into LetMe by itself. It contains your original recording and a timed practice chart. No additional transcription service, model download or MIDI is needed for lesson playback. This also works in the standalone player.
-3. Play by ear. Only notes you found appear on the roll. **Hint** gives one note. **Show answers** opens the chord strip, voicings and synth controls. **Hide answers** returns to original audio. Each new session starts with answers hidden, including when reopening a saved lesson.
+3. Listen, experiment and enter the chord symbols. Unanswered chords stay hidden until you choose **Show answers**, which opens the chart, voicings and synth controls. **Hide answers** returns to the original audio.
 
-The transcription and playable voicings are estimates. Lessons use a four-pulse practice grid or eight-second sections when tempo is unknown. Each target uses one key per pitch class. With **Accept any octave** on, matching the chord tones is enough even for inversions.
+The transcription and playable voicings are estimates. Lessons use a four-pulse practice grid or eight-second sections when tempo is unknown. Each target uses one key per pitch class.
 
 Keep a lesson private like its source recording. Compression helps prevent accidental spoilers. Anyone with the file or access to your browser data can inspect it. Only send recordings you want to share with ChatGPT. Saved lessons are separate from ordinary local analyses of the same recording. Reimporting a lesson with identical audio replaces its saved lesson. Uncheck the save option for session-only use.
 
@@ -40,7 +44,7 @@ The first run needs internet access to install the MIDI reader, build tools and 
 2. Choose **Chords**, **Melody** or **Bass**. Adjust **Original**, **Isolated audio** and **Estimated notes** while playing. For example, turn the original down to 0%, set isolated audio to 40% and raise the estimated notes to compare them with the selected part. Use the source menu to solo any available layer. Chord isolation includes accompaniment and bass.
 3. Tap a chord to hear its exact time range with the selected playback source. The strip follows the recording, so longer sections take more space. Use **Fit song** for the entire progression and **Zoom in** for detail. Stripes flag uncertain estimates. **No chord** marks silence or a section where the model found no clear harmony.
 4. Loop a bar, slow it down or switch off looping for continuous playback. Use **Hide notes** to practice by ear and **Show notes** to compare.
-5. Play the highlighted group with the on-screen piano or choose a MIDI keyboard below it. For microphone input, stop playback and play one note at a time. Match chord tones in any order. Matches light up and count toward bar completion. **Hint** plays the next missing pitch. A mismatch keeps your progress because estimates can be inaccurate. A bar containing only sustained notes lets you practice those pitches. Bars without estimates allow free play.
+5. Type symbols for the chord sections. For melody and bass exercises, match pitches on the piano or play one note at a time into the microphone. **Hint** plays a missing pitch. A mismatch keeps your progress. A bar containing only sustained notes lets you practice that group. Bars without estimates allow free play.
 6. Use **Add MIDI** if you have a matching score and want graded practice.
 
 ### Saved songs
@@ -79,7 +83,7 @@ Direct links fetch a file in your browser without credentials. The host must per
 
 ## Scored MIDI practice
 
-Listen to a bar or tap a beat. Play the notes in order with the on-screen piano, a MIDI keyboard or a microphone for single notes. Simultaneous notes can be played in any order. A wrong note restarts that bar and part. Discovered notes remain visible. **Hint** plays one target without awarding credit. **Settings** controls octave matching, key labels, volume and ensemble playback. Percussion is excluded. The app reports unsupported notes or invalid timing.
+Listen to a bar or tap a beat. Name recognized chords using their symbols. In note exercises, play the notes in order with the on-screen piano, a MIDI keyboard or a microphone for single notes. Simultaneous notes can be played in any order. A wrong note restarts note practice for that bar and part. Solved chords stay complete. Discovered notes remain visible. **Hint** plays one target without awarding credit. **Settings** controls octave matching, key labels, volume and ensemble playback. Percussion is excluded. The app reports unsupported notes or invalid timing.
 
 Free play offers eight-second sections, a live spectrum, looping and speed controls. It has no graded targets.
 

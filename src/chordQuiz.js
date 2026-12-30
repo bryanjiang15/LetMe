@@ -14,53 +14,91 @@ const shapes = {
 const signature = tones => [...tones].sort((a,b) => a-b).join(",")
 const catalog = names.flatMap((name, root) => Object.entries(shapes).map(([suffix, intervals]) => {
   const tones = intervals.map(i => (i + root) % 12)
-  return { root, symbol: name + suffix, tones, key: signature(tones) }
+  return { root, symbol: name + suffix, key: signature(tones) }
 }))
 
-function shuffle(items) {
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[items[i], items[j]] = [items[j], items[i]]
+// Normalize the spelling of a symbol, preserving the distinction between M and m.
+// A slash followed by a pitch denotes a bass. The slash in 6/9 is part of the quality.
+const roots = "C C# Db D D# Eb E F F# Gb G G# Ab A A# Bb B".split(" ")
+const qualities = [
+  "maj", "m", "7", "maj7", "m7", "9", "maj9", "m9", "6", "m6", "6/9", "m6/9",
+  "add9", "madd9", "sus2", "sus4", "7sus2", "7sus4", "dim", "dim7", "aug", "5",
+  "m7b5", "mMaj7", "mMaj9", "11", "maj11", "m11", "13", "maj13", "m13",
+  "7b5", "7#5", "7b9", "7#9", "7#11", "7b13", "maj7#11", "maj9#11", "9sus4", "13sus4",
+]
+const clean = s => s.replace(/\s/g, "").replaceAll("♯", "#").replaceAll("♭", "b")
+const normalize = s => s.replace(/^(M(?=$|\d)|Δ|△)/, "maj").toLowerCase()
+  .replace(/^major/, "maj").replace(/^minor|^min|^-/, "m")
+  .replace(/^\+/, "aug").replace(/^°/, "dim").replace(/^ø7?/, "m7b5")
+  .replace(/[()]/g, "")
+const pitch = s => (names.indexOf(s[0].toUpperCase()) + (s[1] === "#" ? 1 : s[1] === "b" ? -1 : 0) + 12) % 12
+
+export function suggestions(input) {
+  const text = clean(input)
+  if (!text) return roots
+  const match = text.match(/^([a-g][#b]?)(.*)$/i)
+  if (!match) return []
+  const root = match[1][0].toUpperCase() + match[1].slice(1)
+  const slash = match[2].match(/^(.*)\/([a-g]?[#b]?)$/i)
+  if (slash) {
+    const options = roots.filter(r => r.toLowerCase().startsWith(slash[2].toLowerCase()))
+      .map(r => root + slash[1] + "/" + r)
+    if (slash[1] === "6" || slash[1] === "m6") options.unshift(root + slash[1] + "/9")
+    return options
   }
-  return items
+  const prefix = normalize(match[2])
+  const options = qualities.filter(q => q.toLowerCase().startsWith(prefix)).map(q => root + q)
+  if (!prefix) options.unshift(root)
+  return options
+}
+
+function parse(text) {
+  const match = clean(text).match(/^([A-Ga-g][#b]?)(.*?)(?:\/([A-Ga-g][#b]?))?$/)
+  if (!match) return null
+  const suffix = normalize(match[2])
+  return {
+    root: pitch(match[1]), name: match[1][0].toUpperCase() + match[1].slice(1),
+    quality: suffix === "maj" ? "" : suffix === "sus" ? "sus4" : suffix,
+    bass: match[3] ? pitch(match[3]) : null,
+  }
+}
+
+function family(q) {
+  if (/^m($|[0-9]|maj|add)/.test(q)) return "minor"
+  if (/^(maj|6|add)/.test(q) || !q) return "major"
+  if (/^(7|9|11|13)/.test(q)) return "dominant"
+  if (/^dim/.test(q)) return "diminished"
+  return null
+}
+
+export function checkSymbol(input, answer) {
+  const guess = parse(input), target = parse(answer)
+  if (!guess || !target) return { correct: false, message: "Start with a note from A to G." }
+  const root = guess.root === target.root
+  const quality = guess.quality === target.quality
+  const bass = (guess.bass ?? guess.root) === (target.bass ?? target.root)
+  if (root && quality && bass) return { correct: true }
+  const hints = []
+  if (root) hints.push("Root " + guess.name + " is correct.")
+  if (quality) hints.push("Chord quality is correct.")
+  else if (family(guess.quality) && family(guess.quality) === family(target.quality))
+    hints.push("The " + family(guess.quality) + " sound is right. Check the extension.")
+  else hints.push("Check the chord quality.")
+  if (!root) hints.push("Check the root.")
+  if (guess.bass !== null && target.bass !== null && bass) hints.push("Bass is correct.")
+  else if (!bass && (root || guess.bass !== null)) hints.push("Check the bass.")
+  return { correct: false, message: hints.join(" ") }
 }
 
 export function chordQuestion([, , notes, , label]) {
   const pcs = new Set(notes.map(n => n % 12))
-  if (pcs.size < 3) return null
+  const supplied = label && parse(label) ? label : null
+  if (pcs.size < 2 || (!supplied && pcs.size < 3)) return null
   const bass = Math.min(...notes) % 12
   const key = signature(pcs)
   const matches = catalog.filter(c => c.key === key)
   const best = matches.find(c => c.root === bass) ?? matches[0]
-  const symbol = c => c.symbol + (c.root === bass ? "" : "/" + names[bass])
-  // A chart may use a non-chord bass or omit the fifth. Keep its spelling,
-  // and never include a theoretical alias of the played set as a distractor.
-  const supplied = /^[A-G][#b♭♯]?(?:[^\s]*)$/.test(label ?? "") ? label : null
   if (!supplied && !best) return null
-  const answer = supplied ?? symbol(best)
-  const root = answer.match(/^[A-G][#b♭♯]?/)[0]
-  const rootPC = (names.indexOf(root[0]) + (root.length === 1 ? 0 : "b♭".includes(root[1]) ? -1 : 1) + 12) % 12
-  const normalize = text => text.replaceAll("♯", "#").replaceAll("♭", "b")
-  const suffix = normalize(answer.slice(root.length).replace(/\/[A-G][#b♭♯]?$/, ""))
-  const reference = catalog.find(c => c.root === rootPC && normalize(c.symbol.slice(names[c.root].length)) === suffix)
-  const used = new Set([key, reference?.key])
-  const options = [answer]
-  // Use the lesson's spelling for the same root and bass across choices.
-  // Otherwise a single flat among three sharps can give the answer away.
-  const bassName = answer.match(/\/([A-G][#b♭♯]?)$/)?.[1] ?? names[bass]
-  function choice(c) {
-    const base = c.root === rootPC ? root + c.symbol.slice(names[c.root].length) : c.symbol
-    return base + (c.root === bass ? "" : "/" + bassName)
-  }
-  const candidates = shuffle(catalog.filter(c => pcs.has(c.root) && c.tones.includes(bass)))
-  const distance = c => c.tones.filter(t => !pcs.has(t)).length * 2 +
-    Math.abs(c.tones.length - pcs.size) * 3 + Number(c.root !== rootPC)
-  candidates.sort((a,b) => distance(a) - distance(b))
-  for (const c of candidates) {
-    if (used.has(c.key) || normalize(choice(c)) === normalize(answer)) continue
-    used.add(c.key)
-    options.push(choice(c))
-    if (options.length === 4) break
-  }
-  return { answer, options: shuffle(options), notes: [...new Set(notes)].sort((a,b) => a-b) }
+  const answer = supplied ?? best.symbol + (best.root === bass ? "" : "/" + names[bass])
+  return { answer, notes: [...new Set(notes)].sort((a,b) => a-b) }
 }

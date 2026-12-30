@@ -41,7 +41,7 @@ export function setupImporter({ decode, openSong, hidePlayer, resumePlayer }) {
     }
   }
 
-  const blindNote = "Blind practice · Match by ear. Hint gives one note. Show answers reveals the chart. Estimates may be inaccurate."
+  const blindNote = "Blind practice · Type a symbol for each chord. Show answers reveals the chart. Estimates may be inaccurate."
   const estimates = "Practice uses estimates. Check them against the isolated audio."
   function startAnalysis(score, audio, key, status) {
     start(score, title(audio), key, audio, status + " · " + (score.blind ? blindNote : estimates))

@@ -72,8 +72,8 @@
           <h2 id="guideTitle"><span class="staticOnly">Practice options</span><span class="localOnly">Practice from one recording</span></h2>
           <ol class="localOnly">
             <li><strong>Separate the parts</strong><p>LetMe isolates bass, vocals and backing audio. Processing may take several minutes.</p></li>
-            <li><strong>Listen and compare</strong><p>Pick a part and mix the original, isolated audio and estimated notes. Tap any chord to hear that section.</p></li>
-            <li><strong>Play by ear</strong><p>Match notes on the piano or use Hint. A different note keeps your progress. Parts without estimates stay listen-only.</p></li>
+            <li><strong>Listen and compare</strong><p>Pick a part and mix the original, isolated audio and estimated notes. Tap a beat to listen.</p></li>
+            <li><strong>Play by ear</strong><p>Explore on the piano, then click a chord section and type its symbol. Use Hint for single notes.</p></li>
           </ol>
           <div id="blindGuide">
             <strong>Blind chord practice with ChatGPT</strong>
@@ -181,6 +181,23 @@
           <div class="chordStrip"><div class="chordCursor"></div></div>
         </div>
       </section>
+      <form id="quiz" aria-label="Name this chord" hidden>
+        <div class="entryRow">
+          <label for="chordInput" id="quizTitle">Chord symbol</label>
+          <input id="chordInput" type="text" role="combobox" aria-autocomplete="list"
+            aria-controls="choices" aria-expanded="false" aria-describedby="entryHelp"
+            autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64"
+            placeholder="e.g. Gmaj7" required />
+          <button type="submit" id="checkChord">Check</button>
+          <button type="button" class="square" id="closeEntry" aria-label="Close chord entry" data-i="close"></button>
+        </div>
+        <div id="entryResult">
+          <span id="quizStatus" role="status"></span>
+          <button type="button" class="box" id="hearChord" data-i="play" hidden>Hear chord alone</button>
+        </div>
+        <div id="choices" role="listbox" aria-label="Chord suggestions"></div>
+        <small id="entryHelp">Type a root to see chords. Use ↑ ↓ and Enter to pick, then Enter to check.</small>
+      </form>
       <section class="instrument" aria-label="Piano roll">
         <div id="roll"></div>
         <div id="keys" aria-label="Piano"></div>
@@ -207,17 +224,6 @@
       <p class="rule" id="pairNote" hidden></p>
       <p class="rule" id="rule">One wrong note restarts the bar. Notes you found stay visible.</p>
     </main>
-    <dialog id="quiz" aria-labelledby="quizTitle">
-      <div class="row">
-        <h2 id="quizTitle">Name this chord</h2>
-        <button type="button" class="square close" aria-label="Back to bar" data-i="close"></button>
-      </div>
-      <p>Choose the name that fits these notes, lowest first.</p>
-      <div id="quizNotes"></div>
-      <button class="box" id="hearChord" data-i="play">Replay chord</button>
-      <div id="choices"></div>
-      <p id="quizStatus" role="status"></p>
-    </dialog>
     <dialog id="gridDialog" aria-labelledby="gridTitle">
       <form id="gridForm">
         <div class="row">
@@ -252,11 +258,11 @@
         ><span id="mixLabel">Play all tracks</span><input type="checkbox" id="mix"
       /></label>
       <p>
-        Tap a beat to listen. Play the whole bar in order at your own pace. Chord tones can come in
-        any order. With a MIDI score, a wrong note restarts the bar. With estimates, you keep your progress.
+        Tap a beat to listen. Try notes freely, then click a chord section and enter its name.
+        Use Check to submit. In note exercises, play the orange group in order.
       </p>
       <p>
-        Use a MIDI keyboard or the on-screen piano for chords. With a microphone, play one note at a
+        Use a MIDI keyboard or the on-screen piano to experiment. With a microphone, play one note at a
         time. Microphone input pauses during playback.
       </p>
     </dialog>
